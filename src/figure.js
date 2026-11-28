@@ -9,8 +9,18 @@ const BONES = [
 const SKIN = "f";
 const SHIRT = "c";
 const TROUSERS = "m";
+const POINT_INDEX = Object.create(null);
+for (let i = 0; i < POINTS.length; i++) POINT_INDEX[POINTS[i]] = i * 2;
+const BONE_SEGMENTS = BONES.map(([a, b]) => [
+  POINT_INDEX[a],
+  POINT_INDEX[b],
+  a.startsWith("foot") || b.startsWith("foot") || a.startsWith("knee") || b.startsWith("knee") || a === "hip" || b === "hip"
+    ? TROUSERS
+    : a === "neck" || b === "neck" ? SHIRT : SKIN,
+]);
 const UNIT = 1000;
 const LOOP_MS = 2000;
+const POSE_BUFFER = new Array(POINTS.length * 2);
 let eyeBreakBackdrop;
 
 function ease(value) {
@@ -21,10 +31,9 @@ function interpolate(a, b, amount) {
   return a + Math.trunc(((b - a) * amount) / UNIT);
 }
 
-/** Interpolates one loop of a move without floating-point arithmetic in the frame path. */
-export function poseAt(move, elapsed) {
+function fillPose(move, elapsed, pose) {
   const frames = move.frames;
-  if (!frames || frames.length === 0) return null;
+  if (!frames || frames.length === 0) return false;
   if (!Number.isFinite(elapsed)) elapsed = 0;
   const phase = Math.floor(((elapsed % LOOP_MS) * UNIT) / LOOP_MS);
   let fromIndex = frames.length - 1;
@@ -40,23 +49,36 @@ export function poseAt(move, elapsed) {
   const shiftedPhase = phase < start ? phase + UNIT : phase;
   const progress = span ? Math.floor((((shiftedPhase - start) * UNIT) / span)) : 0;
   const amount = ease(Math.min(UNIT, progress));
-  const result = {};
-  for (const point of POINTS) {
+  for (let i = 0; i < POINTS.length; i++) {
+    const point = POINTS[i];
     const a = from.joints[point];
     const b = to.joints[point];
-    result[point] = [interpolate(a[0], b[0], amount), interpolate(a[1], b[1], amount)];
+    const offset = i * 2;
+    pose[offset] = interpolate(a[0], b[0], amount);
+    pose[offset + 1] = interpolate(a[1], b[1], amount);
+  }
+  return true;
+}
+
+/** Interpolates one loop of a move without floating-point arithmetic in the frame path. */
+export function poseAt(move, elapsed) {
+  if (!fillPose(move, elapsed, POSE_BUFFER)) return null;
+  const result = {};
+  for (let i = 0; i < POINTS.length; i++) {
+    const point = POINTS[i];
+    const offset = i * 2;
+    result[point] = [POSE_BUFFER[offset], POSE_BUFFER[offset + 1]];
   }
   return result;
 }
 
-function line(cv, a, b, color) {
-  let x = a[0], y = a[1];
-  const dx = Math.abs(b[0] - x), sx = x < b[0] ? 1 : -1;
-  const dy = -Math.abs(b[1] - y), sy = y < b[1] ? 1 : -1;
+function line(cv, x, y, endX, endY, color) {
+  const dx = Math.abs(endX - x), sx = x < endX ? 1 : -1;
+  const dy = -Math.abs(endY - y), sy = y < endY ? 1 : -1;
   let error = dx + dy;
   for (;;) {
     set(cv, x, y, color);
-    if (x === b[0] && y === b[1]) break;
+    if (x === endX && y === endY) break;
     const twice = 2 * error;
     if (twice >= dy) { error += dy; x += sx; }
     if (twice <= dx) { error += dx; y += sy; }
@@ -64,20 +86,17 @@ function line(cv, a, b, color) {
 }
 
 export function drawFigure(cv, move, elapsed = 0, cheer = false) {
-  const pose = poseAt(move, elapsed);
-  if (!pose) return;
-  for (const [a, b] of BONES) {
-    const color = a.startsWith("foot") || b.startsWith("foot") || a.startsWith("knee") || b.startsWith("knee") || a === "hip" || b === "hip"
-      ? TROUSERS
-      : a === "neck" || b === "neck" ? SHIRT : SKIN;
-    line(cv, pose[a], pose[b], color);
+  if (!fillPose(move, elapsed, POSE_BUFFER)) return;
+  for (let i = 0; i < BONE_SEGMENTS.length; i++) {
+    const [a, b, color] = BONE_SEGMENTS[i];
+    line(cv, POSE_BUFFER[a], POSE_BUFFER[a + 1], POSE_BUFFER[b], POSE_BUFFER[b + 1], color);
   }
-  const [x, y] = pose.head;
+  const x = POSE_BUFFER[POINT_INDEX.head], y = POSE_BUFFER[POINT_INDEX.head + 1];
   rect(cv, x - 1, y - 1, 3, 3, SKIN);
   set(cv, x, y, "w");
   if (cheer) {
-    set(cv, pose.handL[0] - 1, pose.handL[1] - 1, "y");
-    set(cv, pose.handR[0] + 1, pose.handR[1] - 1, "y");
+    set(cv, POSE_BUFFER[POINT_INDEX.handL] - 1, POSE_BUFFER[POINT_INDEX.handL + 1] - 1, "y");
+    set(cv, POSE_BUFFER[POINT_INDEX.handR] + 1, POSE_BUFFER[POINT_INDEX.handR + 1] - 1, "y");
   }
 }
 
