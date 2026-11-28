@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "io.kootstra.deskstretch",
+  "name": "Desk Stretch",
+  "version": "0.1.0",
+  "api_version": "27.15.0",
+  "description": "Guided micro-breaks for people who sit at a desk.",
+  "author": "Niels Kootstra",
+  "heap_size_kib": 160
+}

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Desk Stretch pose editor</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.45 system-ui, sans-serif; background:#111418; color:#e8ebef; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:24px; }
+    main { max-width:900px; margin:auto; }
+    h1 { margin:0 0 6px; font-size:22px; }
+    p { color:#aeb6c2; margin:0 0 20px; }
+    .controls { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+    label { display:grid; gap:4px; color:#aeb6c2; font-size:12px; }
+    select, button, textarea { color:inherit; background:#222830; border:1px solid #39434f; border-radius:8px; padding:9px 11px; font:inherit; }
+    button { cursor:pointer; }
+    button:hover { background:#303943; }
+    .workspace { display:grid; grid-template-columns:minmax(260px, 1fr) minmax(260px, 1fr); gap:16px; }
+    canvas { width:min(100%, 480px); aspect-ratio:1; background:#080b0e; border:1px solid #39434f; image-rendering:pixelated; touch-action:none; }
+    textarea { width:100%; min-height:360px; resize:vertical; font:12px/1.5 ui-monospace, monospace; }
+    #message { min-height:1.4em; color:#8bd8a6; margin-top:8px; }
+    @media (max-width:640px) { body { padding:16px; } .workspace { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Desk Stretch pose editor</h1>
+  <p>Drag a joint to tune a keyframe. Copy the JSON and paste it into <code>src/moves.js</code>.</p>
+  <div class="controls">
+    <label>Move<select id="move"></select></label>
+    <label>Keyframe<select id="frame"></select></label>
+    <button id="copy" type="button">Copy keyframe JSON</button>
+  </div>
+  <div class="workspace">
+    <canvas id="pose" width="320" height="320" aria-label="Draggable 16 by 16 pose canvas"></canvas>
+    <textarea id="json" spellcheck="false" aria-label="Keyframe JSON"></textarea>
+  </div>
+  <div id="message" role="status"></div>
+</main>
+<script>
+const MOVES_DATA = /*MOVES_DATA*/ [];
+const POINTS = ["head","neck","shoulderL","shoulderR","elbowL","elbowR","handL","handR","hip","kneeL","kneeR","footL","footR"];
+const BONES = [["head","neck"],["neck","shoulderL"],["neck","shoulderR"],["shoulderL","elbowL"],["elbowL","handL"],["shoulderR","elbowR"],["elbowR","handR"],["neck","hip"],["hip","kneeL"],["kneeL","footL"],["hip","kneeR"],["kneeR","footR"]];
+const canvas = document.getElementById("pose");
+const context = canvas.getContext("2d");
+const moveSelect = document.getElementById("move");
+const frameSelect = document.getElementById("frame");
+const json = document.getElementById("json");
+const message = document.getElementById("message");
+let drag = "";
+
+for (const move of MOVES_DATA) {
+  const option = document.createElement("option");
+  option.value = move.id;
+  option.textContent = move.name;
+  moveSelect.append(option);
+}
+
+function selected() {
+  return MOVES_DATA.find((move) => move.id === moveSelect.value);
+}
+
+function joints() {
+  const move = selected();
+  return move.frames[Number(frameSelect.value)].joints;
+}
+
+function redraw() {
+  const move = selected();
+  const previousFrame = frameSelect.value;
+  frameSelect.replaceChildren();
+  move.frames.forEach((keyframe, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = "Frame " + (index + 1) + " · " + keyframe.at + " loop";
+    frameSelect.append(option);
+  });
+  if (previousFrame && Number(previousFrame) < move.frames.length) frameSelect.value = previousFrame;
+  const unit = canvas.width / 16;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#080b0e";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = "#1e2730";
+  context.lineWidth = 1;
+  for (let i = 0; i <= 16; i++) {
+    context.beginPath(); context.moveTo(i * unit, 0); context.lineTo(i * unit, canvas.height); context.stroke();
+    context.beginPath(); context.moveTo(0, i * unit); context.lineTo(canvas.width, i * unit); context.stroke();
+  }
+  if (!move.frames.length) {
+    json.value = "This is the eye-break scene; it has no joints.";
+    return;
+  }
+  const pose = joints();
+  context.lineWidth = 8;
+  context.lineCap = "round";
+  context.strokeStyle = "#45c7e8";
+  for (const [a, b] of BONES) {
+    context.beginPath();
+    context.moveTo((pose[a][0] + 0.5) * unit, (pose[a][1] + 0.5) * unit);
+    context.lineTo((pose[b][0] + 0.5) * unit, (pose[b][1] + 0.5) * unit);
+    context.stroke();
+  }
+  context.fillStyle = "#f2b48c";
+  context.fillRect((pose.head[0] - 1) * unit, (pose.head[1] - 1) * unit, 3 * unit, 3 * unit);
+  context.fillStyle = "#fff";
+  for (const point of POINTS) {
+    const [x, y] = pose[point];
+    context.beginPath(); context.arc((x + 0.5) * unit, (y + 0.5) * unit, 5, 0, Math.PI * 2); context.fill();
+  }
+  json.value = JSON.stringify({ at: move.frames[Number(frameSelect.value)].at, joints: pose }, null, 2);
+}
+
+function pointAt(event) {
+  const rect = canvas.getBoundingClientRect();
+  return [
+    Math.max(0, Math.min(15, Math.floor(((event.clientX - rect.left) / rect.width) * 16))),
+    Math.max(0, Math.min(15, Math.floor(((event.clientY - rect.top) / rect.height) * 16))),
+  ];
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (!selected().frames.length) return;
+  const [x, y] = pointAt(event);
+  let nearest = "";
+  let distance = 2.5;
+  for (const point of POINTS) {
+    const joint = joints()[point];
+    const d = Math.hypot(joint[0] - x, joint[1] - y);
+    if (d < distance) { nearest = point; distance = d; }
+  }
+  if (nearest) { drag = nearest; canvas.setPointerCapture(event.pointerId); }
+});
+canvas.addEventListener("pointermove", (event) => {
+  if (!drag) return;
+  joints()[drag] = pointAt(event);
+  redraw();
+});
+canvas.addEventListener("pointerup", () => { drag = ""; });
+moveSelect.addEventListener("change", () => { frameSelect.value = "0"; redraw(); });
+frameSelect.addEventListener("change", redraw);
+document.getElementById("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(json.value);
+    message.textContent = "Keyframe JSON copied.";
+  } catch {
+    json.focus(); json.select(); message.textContent = "Select and copy the JSON.";
+  }
+});
+redraw();
+</script>
+</body>
+</html>

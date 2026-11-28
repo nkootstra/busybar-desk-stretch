@@ -1,0 +1,142 @@
+import { PALETTE, createCanvas, disc, text, toXpm } from "./canvas.js";
+import { drawEyeBreak, drawFigure } from "./figure.js";
+import { moveById, ROUTINES } from "./moves.js";
+
+const FRONT_W = 72;
+const FRONT_H = 16;
+const INK = "w";
+const DIM = "s";
+const frontCanvas = createCanvas(FRONT_W, FRONT_H);
+
+function dots(cv, x, y, count, total, activeColor = "G", gap = 7, radius = 2) {
+  for (let i = 0; i < total; i++) disc(cv, x + i * gap, y, radius, i < count ? activeColor : "K");
+}
+
+function figure(cv, state, now) {
+  const animationNow = state.mode === "paused" && state.pausedAt !== undefined ? state.pausedAt : now;
+  const move = state.mode === "done" ? moveById("reach") : moveById(state.moveId || "neck");
+  if (state.mode !== "done" && move.kind === "eyes") drawEyeBreak(cv, animationNow - state.stepStartedAt);
+  else drawFigure(cv, move, animationNow - state.stepStartedAt, state.mode === "done");
+}
+
+export function drawFront(state, now) {
+  const cv = frontCanvas;
+  cv.px.fill(".");
+  if (state.mode === "routine" || state.mode === "paused" || state.mode === "done") {
+    figure(cv, state, now);
+    if (state.mode === "done") {
+      text(cv, 18, 1, "NICE! " + state.stats.breaks + " TODAY", "G");
+      text(cv, 18, 9, "STREAK " + state.stats.streak + "D", DIM);
+    } else {
+      const move = moveById(state.moveId);
+      text(cv, 18, 1, move.label, state.mode === "paused" ? "K" : INK);
+      if (state.mode === "paused") {
+        text(cv, 18, 9, "PAUSED", "y");
+      } else {
+        const left = Math.max(0, Math.ceil((move.duration * 1000 - (now - state.stepStartedAt)) / 1000));
+        text(cv, 18, 9, "0:" + String(left).padStart(2, "0"), "y");
+        dots(cv, 34, 14, state.stepIndex + 1, state.totalSteps, "G", 4, 1);
+      }
+    }
+  } else if (state.mode === "nudge") {
+    drawFigure(cv, moveById("reach"), now - state.nudgeStartedAt);
+    text(cv, 18, 1, "STRETCH?", "y");
+    text(cv, 18, 9, "START: 1 MIN", INK);
+  } else if (state.mode === "snoozed") {
+    drawFigure(cv, moveById("neck"), now);
+    text(cv, 18, 1, "SNOOZED", DIM);
+    text(cv, 18, 9, "10 MIN", INK);
+  } else if (state.mode === "outside") {
+    drawFigure(cv, moveById("neck"), now);
+    text(cv, 18, 1, "OFF HOURS", DIM);
+    text(cv, 18, 9, "SEE YOU " + state.workStart, INK);
+  } else {
+    drawFigure(cv, moveById("neck"), now);
+    if (!state.nextBreakAt) {
+      text(cv, 18, 1, "BREAKS OFF", DIM);
+      text(cv, 18, 9, state.stats.breaks + " TODAY", INK);
+    } else {
+      const minutes = Math.max(0, Math.ceil((state.nextBreakAt - now) / 60000));
+      text(cv, 18, 1, "NEXT IN " + minutes + "M", INK);
+      dots(cv, 20, 12, state.stats.breaks, 6);
+    }
+  }
+  return toXpm(cv);
+}
+
+export function backElements(state, now) {
+  const routineName = ROUTINES[state.routineId].name;
+  const move = state.moveId ? moveById(state.moveId) : null;
+  const lines = [];
+  if (state.mode === "routine" || state.mode === "paused") {
+    lines.push(routineName + " / " + (state.stepIndex + 1) + "/" + state.totalSteps);
+    lines.push(move.name);
+    lines.push(...wrapText(move.instruction, 23));
+    if (state.mode === "paused") lines.push("Start: resume");
+    else lines.push("Start: pause  OK: next");
+    lines.push("Wheel: skip  Back: stop");
+  } else if (state.mode === "nudge") {
+    lines.push("A small reset");
+    lines.push("Try " + routineName);
+    lines.push("Start: begin");
+    lines.push("OK: snooze 10 min");
+  } else if (state.mode === "done") {
+    lines.push("Nice work!");
+    lines.push(state.stats.breaks + " breaks today");
+    lines.push(state.stats.minutes + " minutes moved");
+    lines.push("Streak: " + state.stats.streak + " days");
+  } else if (state.mode === "outside") {
+    lines.push("Outside work hours");
+    lines.push("See you at " + state.workStart);
+    lines.push(state.stats.breaks + " breaks today");
+    lines.push("Streak: " + state.stats.streak + " days");
+  } else if (state.mode === "snoozed") {
+    lines.push("Break reminder snoozed");
+    lines.push("Back at " + state.nextSnoozeText);
+    lines.push(state.stats.breaks + " breaks today");
+    lines.push("Streak: " + state.stats.streak + " days");
+  } else {
+    lines.push(routineName + " routine");
+    lines.push(state.stats.breaks + " breaks today");
+    lines.push(state.stats.minutes + " minutes moved");
+    lines.push("Streak: " + state.stats.streak + " days");
+    lines.push(state.nextBreakAt ? "Next: " + state.nextBreakText : "Reminders off");
+    lines.push("Wheel: pick  Start: go");
+  }
+  const color = "#E0E0E0FF";
+  return lines.slice(0, 6).map((line, index) => ({
+    id: "back-" + index,
+    type: "text",
+    text: line.slice(0, 23),
+    x: 4,
+    y: 7 + index * 12,
+    font: "small",
+    color: index === 0 ? "#FFFFFFFF" : color,
+    align: "top_left",
+    display: "back",
+  }));
+}
+
+function wrapText(value, width) {
+  const words = value.split(" ");
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    if (line && line.length + word.length + 1 > width) {
+      lines.push(line);
+      line = word;
+    } else {
+      line += (line ? " " : "") + word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+export function canvasPaletteIsValid(xpm) {
+  const rows = xpm.split("\n");
+  const colors = Number(rows[1].split(" ")[2]);
+  const keys = new Set(rows.slice(2, 2 + colors).map((line) => line[0]));
+  return rows.slice(2 + colors).every((row) => [...row].every((key) => keys.has(key))) &&
+    Object.keys(PALETTE).length <= 32;
+}

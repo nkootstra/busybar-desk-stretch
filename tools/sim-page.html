@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk Stretch · BUSY Bar simulator</title>
+<style>
+  :root { color-scheme:dark; --bg:#111418; --panel:#1b2027; --line:#303944; --text:#e7ecf2; --dim:#9aa5b2; --green:#83dba2; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:26px 18px 48px; }
+  h1 { font-size:21px; margin:0 0 4px; }
+  .intro { color:var(--dim); margin:0 0 18px; }
+  .device { padding:18px; border-radius:18px; background:#252b33; border:1px solid #343c46; }
+  .screens { display:grid; grid-template-columns:minmax(0,1fr) 260px; gap:16px; align-items:center; }
+  .screen { position:relative; background:#07090c; border-radius:10px; padding:12px; display:flex; justify-content:center; }
+  canvas { image-rendering:pixelated; }
+  #front { width:min(100%,576px); height:auto; }
+  #back { width:240px; height:120px; background:#07090c; }
+  .led { position:absolute; top:7px; right:8px; width:9px; height:9px; border-radius:50%; background:#292e34; }
+  .led.on { background:#83dba2; box-shadow:0 0 16px #83dba2; }
+  .back-wrap { display:grid; justify-items:center; gap:6px; }
+  .caption { color:var(--dim); text-transform:uppercase; font-size:10px; letter-spacing:.08em; }
+  .controls,.settings { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .controls { margin-top:16px; }
+  button,select,input { font:inherit; color:var(--text); background:#222a33; border:1px solid #3a4551; border-radius:8px; padding:8px 10px; }
+  button { cursor:pointer; min-height:40px; }
+  button:hover { background:#303a45; }
+  button:focus-visible,select:focus-visible,input:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+  button.start { background:var(--green); border-color:var(--green); color:#102018; font-weight:650; }
+  .wheel { display:flex; gap:4px; align-items:center; }
+  .wheel span { color:var(--dim); padding:0 4px; }
+  .settings { margin-top:16px; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+  .settings label { display:flex; gap:7px; align-items:center; color:var(--dim); }
+  .settings select,.settings input[type=time] { padding:6px 8px; }
+  .checks { display:flex; gap:14px; flex-wrap:wrap; }
+  .status { min-height:1.5em; color:var(--dim); margin:10px 2px 0; }
+  .note { color:var(--dim); font-size:12px; margin:14px 2px 0; }
+  code { color:#b8d4ff; }
+  @media(max-width:680px) { .screens { grid-template-columns:1fr; } .back-wrap { justify-self:start; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Desk Stretch · BUSY Bar simulator</h1>
+  <p class="intro">The app's built code, running against a pretend bar. Start a routine, try the controls, or set a demo time.</p>
+  <section class="device" aria-label="BUSY Bar simulation">
+    <div class="screens">
+      <div class="screen"><canvas id="front" width="576" height="128" aria-label="Front display, 72 by 16 pixels"></canvas><div class="led" id="led"></div></div>
+      <div class="back-wrap"><div class="caption">Back display</div><canvas id="back" width="320" height="160" aria-label="Back display, 160 by 80 pixels"></canvas></div>
+    </div>
+    <div class="controls">
+      <div class="wheel"><button id="ccw" aria-label="Wheel back">◀</button><span>Wheel</span><button id="cw" aria-label="Wheel forward">▶</button></div>
+      <button class="start" id="start">Start</button>
+      <button id="ok">OK</button>
+      <button id="backButton">Back</button>
+      <button id="relaunch">Relaunch</button>
+      <button id="advance10">Advance 10 min</button>
+      <button id="advance30">Advance 30 min</button>
+    </div>
+    <div class="status" id="status" role="status"></div>
+    <div class="settings">
+      <label>Date <input type="date" id="date"></label>
+      <label>Time <input type="time" id="time"></label>
+      <label>Interval
+        <select id="interval">
+          <option value="30">30 min</option><option value="45">45 min</option>
+          <option value="60" selected>60 min</option><option value="90">90 min</option><option value="off">Off</option>
+        </select>
+      </label>
+      <label>Routine
+        <select id="routine">
+          <option value="quick">Quick</option><option value="wrists">Wrists &amp; hands</option>
+          <option value="full">Full reset</option><option value="eyes">Eyes only</option>
+        </select>
+      </label>
+      <label>Work starts <input type="time" id="workStart" value="09:00"></label>
+      <label>Work ends <input type="time" id="workEnd" value="17:30"></label>
+      <div class="checks">
+        <label><input type="checkbox" id="weekends"> Weekends</label>
+        <label><input type="checkbox" id="sound" checked> Sound</label>
+        <label><input type="checkbox" id="glow" checked> LED glow</label>
+        <label><input type="checkbox" id="busy"> BUSY timer running</label>
+      </div>
+      <button id="resetStats">Forget break history</button>
+    </div>
+  </section>
+  <p class="note">Changing date or settings relaunches the simulated app. The browser uses a common UI font for the back display; use BUSY Bar Emulator for actual firmware rendering and catalog screenshots.</p>
+</main>
+<script>
+const APP_CODE = /*APP_CODE*/ "";
+const front = document.getElementById("front");
+const frontContext = front.getContext("2d");
+const back = document.getElementById("back");
+const backContext = back.getContext("2d");
+const bar = {
+  offsetMin:60, localStart:0, realStart:0, store:{}, settings:{}, busy:false,
+  handler:null, front:null, back:{}, sounds:[], now() { return this.localStart - this.offsetMin * 60000 + Date.now() - this.realStart; },
+};
+window.__bar = bar;
+window.__store = {
+  getItem(key) { return key in bar.store ? bar.store[key] : null; },
+  setItem(key,value) { bar.store[key] = String(value); showStore(); },
+};
+const reply = (status,body) => Promise.resolve(new Response(body == null ? "" : JSON.stringify(body),{status}));
+const realFetch = window.fetch.bind(window);
+window.fetch = (url,init={}) => {
+  url = String(url);
+  if (!url.startsWith("http://localhost/api/")) return realFetch(url,init);
+  const path = url.slice("http://localhost/api/".length);
+  if (path === "time") {
+    const local = new Date(bar.now() + bar.offsetMin * 60000).toISOString().slice(0,19);
+    return reply(200,{timestamp:local + "+01:00"});
+  }
+  if (path.startsWith("apps/settings")) return reply(200,{values:bar.settings});
+  if (path === "busy/snapshot") return reply(200,{snapshot:bar.busy ? {type:"SIMPLE",is_paused:false,time_left_ms:60000} : {type:"NOT_STARTED"}});
+  if (path === "audio/play") { bar.sounds.push(JSON.parse(init.body).stock_path); setStatus("Chime: " + bar.sounds.at(-1)); return reply(200,null); }
+  if (path === "display/draw" && (init.method || "GET") === "POST") {
+    const body = JSON.parse(init.body);
+    for (const element of body.elements) {
+      if (element.display === "back") bar.back[element.id] = element;
+      else if (element.id === "front") bar.front = element.data;
+    }
+    if (body.led_notification_color) flashLed();
+    paint();
+    return reply(200,null);
+  }
+  return reply(404,null);
+};
+window.listen = (type,handler) => {
+  if (type !== "input" || bar.handler) throw new TypeError("input handler already attached");
+  bar.handler = handler;
+  return () => { if (bar.handler === handler) { bar.handler = null; setStatus("App stopped. Relaunch to start it again."); } };
+};
+class BarDate extends Date {
+  constructor(...args) { if (args.length) super(...args); else super(bar.now()); }
+  static now() { return bar.now(); }
+}
+window.__BarDate = BarDate;
+function setStatus(text) { document.getElementById("status").textContent = text; }
+function showStore() {
+  try { document.getElementById("resetStats").title = bar.store.stats || "No break history"; } catch {}
+}
+function flashLed() {
+  const led = document.getElementById("led");
+  led.classList.add("on");
+  setTimeout(() => led.classList.remove("on"),700);
+}
+function paintFront(xpm) {
+  if (!xpm) return;
+  const lines = xpm.split("\n");
+  const [width,height,count] = lines[1].split(" ").map(Number);
+  const palette = {};
+  for (const line of lines.slice(2,2+count)) {
+    const [key,,hex] = line.split(" ");
+    palette[key] = hex;
+  }
+  const rows = lines.slice(2+count,2+count+height);
+  frontContext.fillStyle = "#000"; frontContext.fillRect(0,0,front.width,front.height);
+  for (let y=0;y<height;y++) for (let x=0;x<width;x++) {
+    frontContext.fillStyle = palette[rows[y][x]] || "#000";
+    frontContext.fillRect(x*8,y*8,8,8);
+  }
+}
+function paintBack() {
+  backContext.fillStyle="#050608"; backContext.fillRect(0,0,back.width,back.height);
+  backContext.font="12px system-ui,sans-serif"; backContext.textBaseline="top";
+  for (const element of Object.values(bar.back)) {
+    backContext.fillStyle=element.color.slice(0,7);
+    backContext.fillText(element.text,element.x*2,element.y*2,280);
+  }
+}
+function paint() { paintFront(bar.front); paintBack(); }
+let run=0;
+function launch() {
+  if (bar.handler) bar.handler({key:"back",action:"short"});
+  const current=++run;
+  setTimeout(() => {
+    if (current!==run) return;
+    bar.handler=null; bar.front=null; bar.back={}; paint();
+    bar.localStart=Date.parse(document.getElementById("date").value+"T"+(document.getElementById("time").value||"09:00")+":00Z");
+    bar.realStart=Date.now();
+    bar.settings={
+      interval:document.getElementById("interval").value,
+      routine:document.getElementById("routine").value,
+      work_start:document.getElementById("workStart").value,
+      work_end:document.getElementById("workEnd").value,
+      weekends:document.getElementById("weekends").checked,
+      sound:document.getElementById("sound").checked,
+      glow:document.getElementById("glow").checked,
+    };
+    bar.busy=document.getElementById("busy").checked;
+    const script=document.createElement("script");
+    script.textContent="(function(localStorage,Date){\n"+APP_CODE+"\n})(window.__store,window.__BarDate);";
+    document.body.append(script);
+    setStatus("Running. Start begins the selected routine.");
+    showStore();
+  },25);
+}
+function press(key) { if (bar.handler) bar.handler({key,action:"short"}); }
+function wheel(delta) { if (bar.handler) bar.handler({key:"encoder",action:delta>0?"clockwise":"counterclockwise",delta}); }
+function advance(minutes) {
+  bar.localStart += minutes * 60000;
+  bar.realStart = Date.now();
+  wheel(1);
+  setStatus("Simulated clock advanced " + minutes + " minutes.");
+}
+document.getElementById("start").onclick=()=>press("start");
+document.getElementById("ok").onclick=()=>press("ok");
+document.getElementById("backButton").onclick=()=>press("back");
+document.getElementById("ccw").onclick=()=>wheel(-1);
+document.getElementById("cw").onclick=()=>wheel(1);
+document.getElementById("relaunch").onclick=launch;
+document.getElementById("advance10").onclick=()=>advance(10);
+document.getElementById("advance30").onclick=()=>advance(30);
+document.getElementById("resetStats").onclick=()=>{ bar.store={}; launch(); };
+document.addEventListener("keydown",(event)=>{
+  if (event.target.matches("input,select,textarea")) return;
+  if (event.code==="Space") { event.preventDefault(); press("start"); }
+  else if (event.key==="o"||event.key==="O") press("ok");
+  else if (event.key==="Escape") press("back");
+  else if (event.key==="ArrowLeft") wheel(-1);
+  else if (event.key==="ArrowRight") wheel(1);
+});
+document.querySelectorAll(".settings select,.settings input").forEach((input)=>input.addEventListener("change",launch));
+document.getElementById("date").value="2026-11-30";
+document.getElementById("time").value="09:00";
+launch();
+</script>
+</body>
+</html>
