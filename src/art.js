@@ -1,4 +1,4 @@
-import { PALETTE, createCanvas, disc, sprite, text, textSprite, toXpm } from "./canvas.js";
+import { PALETTE, createCanvas, disc, sprite, text, textSprite, textWidth, toXpm } from "./canvas.js";
 import { drawEyeBreak, drawFigure } from "./figure.js";
 import { MOVES, moveById, ROUTINES } from "./moves.js";
 
@@ -18,6 +18,28 @@ const maxMoveDuration = Math.max(...MOVES.map((move) => move.duration));
 const countdownSprites = Array.from({ length: maxMoveDuration + 1 }, (_, seconds) =>
   textSprite("0:" + String(seconds).padStart(2, "0"), "y")
 );
+const outsidePrefix = "SEE YOU ";
+const statusSprites = {
+  outside: textSprite("OFF HOURS", DIM),
+  outsidePrefix: textSprite(outsidePrefix, INK),
+  nudge: textSprite("STRETCH?", "y"),
+  nudgePrompt: textSprite("START: 1 MIN", INK),
+  snoozed: textSprite("SNOOZED", DIM),
+  snoozedDuration: textSprite("10 MIN", INK),
+};
+const maxCachedDoneCount = 99;
+const doneBreakSprites = Array.from({ length: maxCachedDoneCount + 1 }, (_, count) =>
+  textSprite("NICE! " + count + " TODAY", "G")
+);
+const doneStreakSprites = Array.from({ length: maxCachedDoneCount + 1 }, (_, count) =>
+  textSprite("STREAK " + count + "D", DIM)
+);
+
+function cachedDoneSprite(sprites, count) {
+  return Number.isInteger(count) && count >= 0 && count <= maxCachedDoneCount
+    ? sprites[count]
+    : null;
+}
 
 function dots(cv, x, y, count, total, activeColor = "G", gap = 7, radius = 2) {
   for (let i = 0; i < total; i++) disc(cv, x + i * gap, y, radius, i < count ? activeColor : "K");
@@ -36,8 +58,12 @@ export function drawFront(state, now) {
   if (state.mode === "routine" || state.mode === "paused" || state.mode === "done") {
     figure(cv, state, now);
     if (state.mode === "done") {
-      text(cv, 18, 1, "NICE! " + state.stats.breaks + " TODAY", "G");
-      text(cv, 18, 9, "STREAK " + state.stats.streak + "D", DIM);
+      const breaks = cachedDoneSprite(doneBreakSprites, state.stats.breaks);
+      const streak = cachedDoneSprite(doneStreakSprites, state.stats.streak);
+      if (breaks) sprite(cv, 18, 1, breaks);
+      else text(cv, 18, 1, "NICE! " + state.stats.breaks + " TODAY", "G");
+      if (streak) sprite(cv, 18, 9, streak);
+      else text(cv, 18, 9, "STREAK " + state.stats.streak + "D", DIM);
     } else {
       const move = moveById(state.moveId);
       const labelColor = state.mode === "paused" ? "K" : INK;
@@ -55,16 +81,17 @@ export function drawFront(state, now) {
     }
   } else if (state.mode === "nudge") {
     drawFigure(cv, moveById("reach"), now - state.nudgeStartedAt);
-    text(cv, 18, 1, "STRETCH?", "y");
-    text(cv, 18, 9, "START: 1 MIN", INK);
+    sprite(cv, 18, 1, statusSprites.nudge);
+    sprite(cv, 18, 9, statusSprites.nudgePrompt);
   } else if (state.mode === "snoozed") {
     drawFigure(cv, moveById("neck"), now);
-    text(cv, 18, 1, "SNOOZED", DIM);
-    text(cv, 18, 9, "10 MIN", INK);
+    sprite(cv, 18, 1, statusSprites.snoozed);
+    sprite(cv, 18, 9, statusSprites.snoozedDuration);
   } else if (state.mode === "outside") {
     drawFigure(cv, moveById("neck"), now);
-    text(cv, 18, 1, "OFF HOURS", DIM);
-    text(cv, 18, 9, "SEE YOU " + state.workStart, INK);
+    sprite(cv, 18, 1, statusSprites.outside);
+    sprite(cv, 18, 9, statusSprites.outsidePrefix);
+    text(cv, 19 + textWidth(outsidePrefix), 9, String(state.workStart), INK);
   } else {
     drawFigure(cv, moveById("neck"), now);
     if (!state.nextBreakAt) {
