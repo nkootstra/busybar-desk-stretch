@@ -22,6 +22,7 @@ const outsidePrefix = "SEE YOU ";
 const statusSprites = {
   outside: textSprite("OFF HOURS", DIM),
   outsidePrefix: textSprite(outsidePrefix, INK),
+  paused: textSprite("PAUSED", "y"),
   nudge: textSprite("STRETCH?", "y"),
   nudgePrompt: textSprite("START: 1 MIN", INK),
   snoozed: textSprite("SNOOZED", DIM),
@@ -80,7 +81,7 @@ export function drawFront(state, now) {
       const labelColor = state.mode === "paused" ? "K" : INK;
       sprite(cv, 18, 1, moveLabelSprites.get(move.label)[labelColor]);
       if (state.mode === "paused") {
-        text(cv, 18, 9, "PAUSED", "y");
+        sprite(cv, 18, 9, statusSprites.paused);
       } else {
         const elapsed = Math.max(0, now - state.stepStartedAt);
         const left = Math.max(0, Math.ceil((move.duration * 1000 - elapsed) / 1000));
