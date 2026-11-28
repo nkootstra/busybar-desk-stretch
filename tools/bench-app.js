@@ -53,7 +53,7 @@ function runScenario(scenarioIndex, frameIndex, scenarioStats) {
   const elapsed = frameIndex * FRAME_MS;
   const state = {
     ...scenario,
-    stepStartedAt: started - elapsed,
+    stepStartedAt: scenario.mode === "paused" ? started - 1000 : started - elapsed,
     pausedAt: scenario.mode === "paused" ? started - 1000 : 0,
     nudgeStartedAt: scenario.mode === "nudge" ? started - elapsed : 0,
     nextBreakAt: scenario.mode === "idle" ? started + 60000 : null,

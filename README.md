@@ -49,8 +49,8 @@ npm run bench     # measure display-frame time on BUSY Bar Emulator
 
 `npm test` exercises the built app against a pretend BUSY Bar and checks the schedule, moves and display frames.
 The emulator runs the actual app using the bar's firmware and resource limits.
-On BUSY Bar Emulator 0.1.0-beta.6 with firmware 1.4.1, the individual-frame benchmark sampled 125 frames: the
-average was 104.7 ms and the slowest was 142 ms on the first eye-break frame. Heap peak was 65.9 KiB of 160 KiB.
+On BUSY Bar Emulator 0.1.0-beta.6 with firmware 1.4.1, the individual-frame baseline sampled 125 frames: the
+average was 104.8 ms and the slowest was 142 ms on the first eye-break frame. Heap peak was 65.9 KiB of 160 KiB.
 
 ## Safety
 
