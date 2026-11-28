@@ -1,12 +1,23 @@
-import { PALETTE, createCanvas, disc, text, toXpm } from "./canvas.js";
+import { PALETTE, createCanvas, disc, sprite, text, textSprite, toXpm } from "./canvas.js";
 import { drawEyeBreak, drawFigure } from "./figure.js";
-import { moveById, ROUTINES } from "./moves.js";
+import { MOVES, moveById, ROUTINES } from "./moves.js";
 
 const FRONT_W = 72;
 const FRONT_H = 16;
 const INK = "w";
 const DIM = "s";
 const frontCanvas = createCanvas(FRONT_W, FRONT_H);
+const moveLabelSprites = new Map(MOVES.map((move) => [
+  move.label,
+  {
+    [INK]: textSprite(move.label, INK),
+    K: textSprite(move.label, "K"),
+  },
+]));
+const maxMoveDuration = Math.max(...MOVES.map((move) => move.duration));
+const countdownSprites = Array.from({ length: maxMoveDuration + 1 }, (_, seconds) =>
+  textSprite("0:" + String(seconds).padStart(2, "0"), "y")
+);
 
 function dots(cv, x, y, count, total, activeColor = "G", gap = 7, radius = 2) {
   for (let i = 0; i < total; i++) disc(cv, x + i * gap, y, radius, i < count ? activeColor : "K");
@@ -29,12 +40,15 @@ export function drawFront(state, now) {
       text(cv, 18, 9, "STREAK " + state.stats.streak + "D", DIM);
     } else {
       const move = moveById(state.moveId);
-      text(cv, 18, 1, move.label, state.mode === "paused" ? "K" : INK);
+      const labelColor = state.mode === "paused" ? "K" : INK;
+      sprite(cv, 18, 1, moveLabelSprites.get(move.label)[labelColor]);
       if (state.mode === "paused") {
         text(cv, 18, 9, "PAUSED", "y");
       } else {
         const left = Math.max(0, Math.ceil((move.duration * 1000 - (now - state.stepStartedAt)) / 1000));
-        text(cv, 18, 9, "0:" + String(left).padStart(2, "0"), "y");
+        const countdown = countdownSprites[left];
+        if (countdown) sprite(cv, 18, 9, countdown);
+        else text(cv, 18, 9, "0:" + String(left).padStart(2, "0"), "y");
         dots(cv, 34, 14, state.stepIndex + 1, state.totalSteps, "G", 4, 1);
       }
     }
