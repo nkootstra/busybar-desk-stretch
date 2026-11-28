@@ -42,6 +42,19 @@ test("every sampled animation frame stays within the 16px palette canvas", () =>
   }
 });
 
+test("a pose snapshot stays unchanged after later frame calculations", () => {
+  const first = poseAt(MOVES[0], 375);
+  const snapshot = Object.fromEntries(Object.entries(first).map(([point, coordinates]) => [point, [...coordinates]]));
+  poseAt(MOVES[0], 1750);
+  frameForMove(MOVES[1], 1000);
+  assert.deepEqual(first, snapshot);
+});
+
+test("backward clock movement holds animations at their first frame", () => {
+  assert.deepEqual(poseAt(MOVES[0], -250), poseAt(MOVES[0], 0));
+  assert.deepEqual(frameForMove(MOVES.find((move) => move.kind === "eyes"), -250), frameForMove(MOVES.find((move) => move.kind === "eyes"), 0));
+});
+
 test("front display remains a valid 72 by 16 XPM2 frame in every UI state", () => {
   const common = {
     routineId: "quick", moveId: "neck", stepIndex: 0, totalSteps: 4,
@@ -108,4 +121,12 @@ test("the eye scene stays inside the pixel-person area beside the text", () => {
   drawEyeBreak(cv, 0);
   assert.ok(cv.px.slice(0, 16).includes("n"));
   for (let y = 0; y < 16; y++) assert.equal(cv.px[y * 72 + 16], ".");
+});
+
+test("the eye scene clips to canvases smaller than its window", () => {
+  const cv = createCanvas(8, 8);
+  drawEyeBreak(cv, 500);
+  assert.equal(cv.px.length, 64);
+  assert.ok(cv.px.includes("n"));
+  assert.ok(paletteContainsAll(cv));
 });

@@ -45,7 +45,8 @@ export function drawFront(state, now) {
       if (state.mode === "paused") {
         text(cv, 18, 9, "PAUSED", "y");
       } else {
-        const left = Math.max(0, Math.ceil((move.duration * 1000 - (now - state.stepStartedAt)) / 1000));
+        const elapsed = Math.max(0, now - state.stepStartedAt);
+        const left = Math.max(0, Math.ceil((move.duration * 1000 - elapsed) / 1000));
         const countdown = countdownSprites[left];
         if (countdown) sprite(cv, 18, 9, countdown);
         else text(cv, 18, 9, "0:" + String(left).padStart(2, "0"), "y");

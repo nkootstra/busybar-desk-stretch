@@ -34,7 +34,7 @@ function interpolate(a, b, amount) {
 function fillPose(move, elapsed, pose) {
   const frames = move.frames;
   if (!frames || frames.length === 0) return false;
-  if (!Number.isFinite(elapsed)) elapsed = 0;
+  if (!Number.isFinite(elapsed) || elapsed < 0) elapsed = 0;
   const phase = Math.floor(((elapsed % LOOP_MS) * UNIT) / LOOP_MS);
   let fromIndex = frames.length - 1;
   for (let i = 0; i < frames.length; i++) {
@@ -102,6 +102,7 @@ export function drawFigure(cv, move, elapsed = 0, cheer = false) {
 
 export function drawEyeBreak(cv, elapsed) {
   const sky = "n", hill = "g", tree = "G", bird = "w";
+  if (!Number.isFinite(elapsed) || elapsed < 0) elapsed = 0;
   if (!eyeBreakBackdrop) {
     eyeBreakBackdrop = createCanvas(16, 16);
     const bg = eyeBreakBackdrop;
@@ -118,10 +119,12 @@ export function drawEyeBreak(cv, elapsed) {
       set(bg, x, 11, tree);
     }
   }
-  for (let y = 0; y < 16; y++) {
+  const height = Math.min(16, cv.h);
+  const width = Math.min(16, cv.w);
+  for (let y = 0; y < height; y++) {
     const source = y * 16;
     const destination = y * cv.w;
-    for (let x = 0; x < 16; x++) cv.px[destination + x] = eyeBreakBackdrop.px[source + x];
+    for (let x = 0; x < width; x++) cv.px[destination + x] = eyeBreakBackdrop.px[source + x];
   }
   const birdX = 3 + Math.floor((elapsed / 250) % 8);
   set(cv, birdX, 5, bird);
