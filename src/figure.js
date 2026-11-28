@@ -21,7 +21,24 @@ const BONE_SEGMENTS = BONES.map(([a, b]) => [
 const UNIT = 1000;
 const LOOP_MS = 2000;
 const POSE_BUFFER = new Array(POINTS.length * 2);
-let eyeBreakBackdrop;
+const EYE_BREAK_BACKDROP = [
+  "nnnnnnnnnnnnnnnn",
+  "nssssssssssssssn",
+  "nsnnnnnnsnnnnnsn",
+  "nsnnnnnnnnnnnnsn",
+  "nsnnnnnnnnnnnnsn",
+  "nsnnnnnnnnnnnnsn",
+  "nsnnnnnnnnnnnnsn",
+  "nsnnnnnnnnnnnnsn",
+  "nsnnnnnnnnnnnnsn",
+  "nsnGnnGnnnnGnGsn",
+  "nsGnGGgGgnGnGnGn",
+  "nsnGngGgngnGnGsn",
+  "nsnnnnnnnnnnnnsn",
+  "nsnnnnnnsnnnnnsn",
+  "nssssssssssssssn",
+  "nnnnnnnnnnnnnnnn",
+];
 
 function ease(value) {
   return Math.floor((value * value * (3 * UNIT - 2 * value)) / (UNIT * UNIT));
@@ -101,30 +118,14 @@ export function drawFigure(cv, move, elapsed = 0, cheer = false) {
 }
 
 export function drawEyeBreak(cv, elapsed) {
-  const sky = "n", hill = "g", tree = "G", bird = "w";
+  const bird = "w";
   if (!Number.isFinite(elapsed) || elapsed < 0) elapsed = 0;
-  if (!eyeBreakBackdrop) {
-    eyeBreakBackdrop = createCanvas(16, 16);
-    const bg = eyeBreakBackdrop;
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) set(bg, x, y, sky);
-    // A simple window frame and a distant tree line.
-    for (let x = 1; x < 15; x++) { set(bg, x, 1, "s"); set(bg, x, 14, "s"); }
-    for (let y = 1; y < 15; y++) { set(bg, 1, y, "s"); set(bg, 14, y, "s"); }
-    set(bg, 8, 2, "s"); set(bg, 8, 13, "s");
-    for (let x = 2; x < 14; x++) set(bg, x, 10 + ((x * 3) % 2), hill);
-    for (const x of [3, 6, 11, 13]) {
-      set(bg, x, 9, tree);
-      set(bg, x - 1, 10, tree);
-      set(bg, x + 1, 10, tree);
-      set(bg, x, 11, tree);
-    }
-  }
   const height = Math.min(16, cv.h);
   const width = Math.min(16, cv.w);
   for (let y = 0; y < height; y++) {
-    const source = y * 16;
+    const source = EYE_BREAK_BACKDROP[y];
     const destination = y * cv.w;
-    for (let x = 0; x < width; x++) cv.px[destination + x] = eyeBreakBackdrop.px[source + x];
+    for (let x = 0; x < width; x++) cv.px[destination + x] = source[x];
   }
   const birdX = 3 + Math.floor((elapsed / 250) % 8);
   set(cv, birdX, 5, bird);
