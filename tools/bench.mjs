@@ -33,13 +33,13 @@ try {
   execFileSync(cli, ["app", "run", id, "--addr", address], { stdio: "inherit" });
 
   let log = "";
-  for (let waited = 0; waited < 60 && !/bench average total_ms/.test(log); waited++) {
+  for (let waited = 0; waited < 60 && !/bench average send_ms [\d.]+/.test(log); waited++) {
     await new Promise((done) => setTimeout(done, 1000));
     log = execFileSync(emulator, ["logs", "--app", id, "--since-run", "--lines", "200"], { encoding: "utf8" });
   }
   const results = log.split("\n").filter((line) => line.includes("bench "));
   for (const line of results) console.log(line.slice(line.indexOf("bench ")));
-  if (!/bench average total_ms/.test(log)) throw new Error("the emulator benchmark did not finish:\n" + log);
+  if (!/bench average send_ms [\d.]+/.test(log)) throw new Error("the emulator benchmark did not finish:\n" + log);
 } finally {
   try {
     execFileSync(cli, ["app", "uninstall", id, "--addr", address], { stdio: "ignore" });
