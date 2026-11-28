@@ -34,6 +34,17 @@ const doneBreakSprites = Array.from({ length: maxCachedDoneCount + 1 }, (_, coun
 const doneStreakSprites = Array.from({ length: maxCachedDoneCount + 1 }, (_, count) =>
   textSprite("STREAK " + count + "D", DIM)
 );
+const idleCountdownSprites = Object.create(null);
+for (const minutes of [30, 45, 60, 90]) {
+  idleCountdownSprites[minutes] = textSprite("NEXT IN " + minutes + "M", INK);
+}
+const todayDotSprites = Array.from({ length: 7 }, (_, count) => {
+  const cv = createCanvas(40, 5);
+  dots(cv, 2, 2, count, 6);
+  return Array.from({ length: 5 }, (_, row) =>
+    cv.px.slice(row * cv.w, (row + 1) * cv.w).join("").replace(/\./g, " ")
+  );
+});
 
 function cachedDoneSprite(sprites, count) {
   return Number.isInteger(count) && count >= 0 && count <= maxCachedDoneCount
@@ -99,8 +110,15 @@ export function drawFront(state, now) {
       text(cv, 18, 9, state.stats.breaks + " TODAY", INK);
     } else {
       const minutes = Math.max(0, Math.ceil((state.nextBreakAt - now) / 60000));
-      text(cv, 18, 1, "NEXT IN " + minutes + "M", INK);
-      dots(cv, 20, 12, state.stats.breaks, 6);
+      const countdown = idleCountdownSprites[minutes];
+      if (countdown) sprite(cv, 18, 1, countdown);
+      else text(cv, 18, 1, "NEXT IN " + minutes + "M", INK);
+      const breaks = state.stats.breaks;
+      const dotPattern = Number.isInteger(breaks) && breaks >= 0 && breaks < todayDotSprites.length
+        ? todayDotSprites[breaks]
+        : null;
+      if (dotPattern) sprite(cv, 18, 10, dotPattern);
+      else dots(cv, 20, 12, breaks, 6);
     }
   }
   return toXpm(cv);
