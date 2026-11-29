@@ -46,6 +46,22 @@ const todayDotSprites = Array.from({ length: 7 }, (_, count) => {
     cv.px.slice(row * cv.w, (row + 1) * cv.w).join("").replace(/\./g, " ")
   );
 });
+const routineDotX = 34;
+const routineDotY = 14;
+const routineDotGap = 4;
+const routineDotRadius = 1;
+const routineDotSprites = new Map([4, 9].map((total) => {
+  const w = (total - 1) * routineDotGap + routineDotRadius * 2 + 1;
+  const h = routineDotRadius * 2 + 1;
+  const patterns = Array.from({ length: total + 1 }, (_, count) => {
+    const cv = createCanvas(w, h);
+    dots(cv, routineDotRadius, routineDotRadius, count, total, "G", routineDotGap, routineDotRadius);
+    return Array.from({ length: h }, (_, row) =>
+      cv.px.slice(row * cv.w, (row + 1) * cv.w).join("").replace(/\./g, " ")
+    );
+  });
+  return [total, patterns];
+}));
 
 function cachedDoneSprite(sprites, count) {
   return Number.isInteger(count) && count >= 0 && count <= maxCachedDoneCount
@@ -88,7 +104,12 @@ export function drawFront(state, now) {
         const countdown = countdownSprites[left];
         if (countdown) sprite(cv, 18, 9, countdown);
         else text(cv, 18, 9, "0:" + String(left).padStart(2, "0"), "y");
-        dots(cv, 34, 14, state.stepIndex + 1, state.totalSteps, "G", 4, 1);
+        const count = state.stepIndex + 1;
+        const total = state.totalSteps;
+        const patterns = routineDotSprites.get(total);
+        const pattern = patterns && patterns[count];
+        if (pattern) sprite(cv, routineDotX - routineDotRadius, routineDotY - routineDotRadius, pattern);
+        else dots(cv, routineDotX, routineDotY, count, total, "G", routineDotGap, routineDotRadius);
       }
     }
   } else if (state.mode === "nudge") {
