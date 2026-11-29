@@ -106,6 +106,7 @@ test("a nudge glows again every thirty seconds without repeating its chime", asy
   await bar.advance(30000);
   assert.equal(bar.lights.length, 2);
   assert.deepEqual(bar.sounds, ["shared/sounds/calendar_event_starts.snd"]);
+  assert.deepEqual(bar.errors, []);
 });
 
 test("a paused BUSY timer does not block the reminder", async () => {

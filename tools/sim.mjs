@@ -150,6 +150,7 @@ export async function launch(code, options = {}) {
     if (path === "display/draw" && method === "POST") {
       if (bar.drawStatus !== 200) return reply(bar.drawStatus, null);
       const body = JSON.parse(init.body);
+      if (!body.elements || body.elements.length === 0) return reply(400, null);
       bar.draws++;
       for (const el of body.elements) {
         if (el.display === "back") bar.back[el.id] = el;

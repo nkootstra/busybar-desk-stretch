@@ -307,6 +307,9 @@ function makeFrame(now) {
     light = "#FFC830FF";
     lastNudgeLightAt = now;
   }
+  if (light && elements.length === 0 && shownFront) {
+    elements.push(bitmap("front", shownFront, 0, 0, "front"));
+  }
   return { elements, light };
 }
 
