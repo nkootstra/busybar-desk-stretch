@@ -2,23 +2,13 @@
 export const PALETTE = {
   ".": "#000000",
   n: "#0B1030",
-  N: "#1A2350",
   w: "#FFFFFF",
   s: "#B8CCEE",
   g: "#1E7A34",
   G: "#3FCB5A",
-  d: "#0C3D1C",
-  r: "#C81E28",
-  R: "#FF5A5A",
   y: "#FFC830",
-  Y: "#FFF0A0",
-  o: "#FF8A1E",
-  b: "#5A3418",
-  B: "#A8642C",
-  k: "#34343E",
   K: "#8A8A9A",
   c: "#4AC8FF",
-  p: "#FF6AC8",
   m: "#8A4AFF",
   f: "#F2B48C"
 };
