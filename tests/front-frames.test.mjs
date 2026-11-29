@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { drawFront } from "../src/art.js";
-import { createCanvas, text } from "../src/canvas.js";
+import { createCanvas, disc, text } from "../src/canvas.js";
 import { MOVES } from "../src/moves.js";
 
 const expected = JSON.parse(readFileSync(new URL("./fixtures/front-frames.json", import.meta.url), "utf8"));
@@ -92,6 +92,70 @@ test("cached countdown sprites match the font for every second and its fallback"
   } finally {
     march.duration = originalDuration;
   }
+});
+
+function assertFrontText(xpm, x, y, value, color, width) {
+  const actualRows = xpmRows(xpm);
+  const expectedCanvas = createCanvas(72, 16);
+  text(expectedCanvas, x, y, value, color);
+  for (let row = y; row < y + 5; row++) {
+    assert.equal(actualRows[row].slice(x, x + width), expectedCanvas.px.slice(row * 72 + x, row * 72 + x + width).join(""));
+  }
+}
+
+function assertFrontDots(xpm, x, y, count, total, gap, radius) {
+  const actualRows = xpmRows(xpm);
+  const expectedCanvas = createCanvas(72, 16);
+  for (let i = 0; i < total; i++) disc(expectedCanvas, x + i * gap, y, radius, i < count ? "G" : "K");
+  for (let row = y - radius; row <= y + radius; row++) {
+    assert.equal(actualRows[row].slice(x - radius, x + total * gap), expectedCanvas.px.slice(row * 72 + x - radius, row * 72 + x + total * gap).join(""));
+  }
+}
+
+test("cached idle countdown sprites match direct text for every configured interval", () => {
+  for (const minutes of [30, 45, 60, 90]) {
+    const state = {
+      ...common,
+      mode: "idle",
+      moveId: "neck",
+      nextBreakAt: minutes * 60000,
+    };
+    assertFrontText(drawFront(state, 0), 18, 1, "NEXT IN " + minutes + "M", "w", 50);
+  }
+});
+
+test("done-screen count fallbacks match direct text outside the cached range", () => {
+  for (const breaks of [100, 1.5]) {
+    const state = {
+      ...common,
+      mode: "done",
+      moveId: "eyes",
+      stats: { ...common.stats, breaks },
+    };
+    const xpm = drawFront(state, 1000);
+    assertFrontText(xpm, 18, 1, "NICE! " + breaks + " TODAY", "G", 54);
+    assertFrontText(xpm, 18, 9, "STREAK 1D", "s", 40);
+  }
+});
+
+test("dot-sprite fallbacks match direct dot drawing", () => {
+  const routine = {
+    ...common,
+    mode: "routine",
+    moveId: "neck",
+    stepIndex: 2,
+    totalSteps: 5,
+  };
+  assertFrontDots(drawFront(routine, 1000), 34, 14, 3, 5, 4, 1);
+
+  const idle = {
+    ...common,
+    mode: "idle",
+    moveId: "neck",
+    nextBreakAt: 600000,
+    stats: { ...common.stats, breaks: 7 },
+  };
+  assertFrontDots(drawFront(idle, 0), 20, 12, 7, 6, 7, 2);
 });
 
 test("a backward clock jump keeps the current move at its first frame and full countdown", () => {

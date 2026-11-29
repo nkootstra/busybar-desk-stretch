@@ -117,6 +117,7 @@ window.fetch = (url,init={}) => {
   if (path === "audio/play") { bar.sounds.push(JSON.parse(init.body).stock_path); setStatus("Chime: " + bar.sounds.at(-1)); return reply(200,null); }
   if (path === "display/draw" && (init.method || "GET") === "POST") {
     const body = JSON.parse(init.body);
+    if (!body.elements || body.elements.length === 0) return reply(400,null);
     for (const element of body.elements) {
       if (element.display === "back") bar.back[element.id] = element;
       else if (element.id === "front") bar.front = element.data;

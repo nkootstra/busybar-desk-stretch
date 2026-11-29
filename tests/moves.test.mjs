@@ -116,6 +116,40 @@ test("the eye move shows its window scene and the done state still shows a cheer
   assert.ok(done.includes("c"));
 });
 
+test("the eye backdrop rows match the original procedural drawing", () => {
+  const expected = createCanvas(16, 16);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) expected.px[y * 16 + x] = "n";
+  for (let x = 1; x < 15; x++) {
+    expected.px[16 + x] = "s";
+    expected.px[14 * 16 + x] = "s";
+  }
+  for (let y = 1; y < 15; y++) {
+    expected.px[y * 16 + 1] = "s";
+    expected.px[y * 16 + 14] = "s";
+  }
+  expected.px[2 * 16 + 8] = "s";
+  expected.px[13 * 16 + 8] = "s";
+  for (let x = 2; x < 14; x++) expected.px[(10 + ((x * 3) % 2)) * 16 + x] = "g";
+  for (const x of [3, 6, 11, 13]) {
+    expected.px[9 * 16 + x] = "G";
+    expected.px[10 * 16 + x - 1] = "G";
+    expected.px[10 * 16 + x + 1] = "G";
+    expected.px[11 * 16 + x] = "G";
+  }
+  for (const x of [0, 1, 2, 3, 4, 5, 6, 7]) {
+    const birdX = 3 + Math.floor((x * 250) / 250);
+    if (birdX > 10) continue;
+    const actual = frameForMove(MOVES.find((move) => move.kind === "eyes"), x * 250);
+    for (let y = 0; y < 16; y++) {
+      const row = actual.px.slice(y * 16, y * 16 + 16).join("");
+      for (let px = 0; px < 16; px++) {
+        if (px === birdX && y === 5 || px === birdX + 1 && y === 4 || px === birdX + 2 && y === 5) continue;
+        assert.equal(row[px], expected.px[y * 16 + px], `phase ${x}, y ${y}, x ${px}`);
+      }
+    }
+  }
+});
+
 test("the eye scene stays inside the pixel-person area beside the text", () => {
   const cv = createCanvas(72, 16);
   drawEyeBreak(cv, 0);

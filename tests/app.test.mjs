@@ -103,8 +103,10 @@ test("a nudge glows again every thirty seconds without repeating its chime", asy
   const bar = await launch(app, { settings: { interval: "30" } });
   await bar.advance(30 * 60000);
   assert.equal(bar.lights.length, 1);
+  const drawsBefore = bar.draws;
   await bar.advance(30000);
   assert.equal(bar.lights.length, 2);
+  assert.ok(bar.draws > drawsBefore, "the second glow must be sent with a valid draw request");
   assert.deepEqual(bar.sounds, ["shared/sounds/calendar_event_starts.snd"]);
   assert.deepEqual(bar.errors, []);
 });
