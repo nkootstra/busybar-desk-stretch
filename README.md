@@ -1,6 +1,6 @@
 # Desk Stretch for BUSY Bar
 
-Desk Stretch offers short, guided movement breaks for people who sit at a desk. The front display shows a small
+Desk Stretch offers short, guided, equipment-free mobility breaks for people who sit at a desk. The front display shows a small
 animated pixel person, the current move and its countdown. The back display gives a plain-language instruction.
 Press **Start** any time to try a routine immediately.
 
