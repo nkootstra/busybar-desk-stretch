@@ -4,6 +4,8 @@ Desk Stretch offers short, guided movement breaks for people who sit at a desk. 
 animated pixel person, the current move and its countdown. The back display gives a plain-language instruction.
 Press **Start** any time to try a routine immediately.
 
+![Desk Stretch running on BUSY Bar Emulator](screenshots/desk-stretch-demo.gif)
+
 The app works offline. It reads the BUSY Bar's local clock and checks its local BUSY timer so a reminder can wait
 until a focus session ends. Break history is stored on the bar.
 
