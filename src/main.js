@@ -37,6 +37,7 @@ let settings = {
   weekends: false,
   sound: true,
   glow: true,
+  streak: true,
 };
 let offset = 0;
 let offsetAt = 0;
@@ -302,6 +303,7 @@ function backState(now) {
     stepStartedAt,
     pausedAt,
     stats,
+    showStreak: settings.streak,
     workStart: currentWorkStart,
     nextBreakAt: nextBreak,
     nextBreakText,
@@ -527,6 +529,7 @@ function normalizeSettings(values) {
   next.weekends = next.weekends === true;
   next.sound = next.sound !== false;
   next.glow = next.glow !== false;
+  next.streak = next.streak !== false;
   return next;
 }
 

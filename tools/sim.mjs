@@ -180,6 +180,7 @@ export async function launch(code, options = {}) {
       if (bar.drawStatus !== 200) return reply(bar.drawStatus, null);
       const body = JSON.parse(init.body);
       if (!body.elements || body.elements.length === 0) return reply(400, null);
+      if (body.elements.some((el) => el.type === "text" && !/^[\x20-\x7E]+$/.test(el.text))) return reply(400, null);
       bar.draws++;
       bar.drawTimes.push(now);
       bar.sent.push(body.elements.map((el) => el.id));

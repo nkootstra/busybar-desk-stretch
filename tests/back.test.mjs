@@ -20,6 +20,7 @@ function baseState(mode) {
     nextBreakAt: 600000,
     nextBreakText: "09:10",
     nextSnoozeText: "09:20",
+    showStreak: true,
     now: 5000,
   };
 }

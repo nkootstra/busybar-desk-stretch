@@ -19,7 +19,8 @@ until a focus session ends. Break history and the next reminder time are stored 
 | Back | Leave the app | Stop without counting the break | Leave the app |
 
 Routines are **Quick** (neck, shoulders, reach and eyes), **Wrists & hands**, **Full reset**, and **Eyes only**.
-Settings control the reminder interval, routine, work hours, weekends, sound and LED glow.
+Settings control the reminder interval, routine, work hours, weekends, sound, LED glow and whether the streak is shown.
+A hidden streak still counts, so it shows the right number when it is turned back on.
 The app reads settings at launch, so restart it after changing them.
 
 ## Building and trying it

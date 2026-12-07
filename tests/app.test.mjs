@@ -8,6 +8,26 @@ before(async () => {
   app = await builtApp();
 });
 
+function backLines(bar) {
+  return Array.from({ length: 6 }, (_, index) => bar.text("back-" + index));
+}
+
+test("a nudge clears the idle lines it does not use on the back display", async () => {
+  const bar = await launch(app, { settings: { interval: "30" } });
+  await bar.advance(30 * 60000);
+  assert.deepEqual(backLines(bar), ["A small reset", "Try Quick", "Start: begin", "OK: snooze 10 min", " ", " "]);
+});
+
+test("with the streak hidden, the back display skips it and the streak still counts", async () => {
+  const bar = await launch(app, { settings: { interval: "off", streak: false } });
+  assert.deepEqual(backLines(bar), ["Quick routine", "0 breaks today", "0 minutes moved", "Reminders off", "Wheel: pick  Start: go", " "]);
+  await bar.press("start");
+  await bar.advance(70000);
+  assert.deepEqual(backLines(bar), ["Nice work!", "1 breaks today", "1 minutes moved", " ", " ", " "]);
+  assert.equal(JSON.parse(bar.store.stats).streak, 1);
+  assert.deepEqual(bar.errors, []);
+});
+
 test("launch draws an idle reminder and exposes today's stats on the back display", async () => {
   const bar = await launch(app, { date: "2026-11-30", time: "09:00" });
   assert.equal(bar.text("back-0"), "Quick routine");

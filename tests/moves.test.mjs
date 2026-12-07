@@ -101,6 +101,32 @@ test("the back display shows the complete instruction for every move within its 
   }
 });
 
+const backState = {
+  routineId: "quick", moveId: "neck", stepIndex: 0, totalSteps: 4,
+  stats: { breaks: 2, minutes: 3, streak: 4 }, workStart: "09:00",
+  nextBreakAt: 600000, nextBreakText: "10:00", nextSnoozeText: "09:40",
+};
+const backModes = ["idle", "outside", "snoozed", "nudge", "routine", "paused", "done"];
+
+test("every back screen sends all six lines so a shorter screen clears the previous one", () => {
+  for (const showStreak of [true, false]) {
+    for (const mode of backModes) {
+      const elements = backElements({ ...backState, mode, showStreak }, 0);
+      assert.deepEqual(elements.map((element) => element.id), ["back-0", "back-1", "back-2", "back-3", "back-4", "back-5"], mode);
+      assert.ok(elements.every((element) => /^[\x20-\x7e]+$/.test(element.text)), mode);
+    }
+  }
+});
+
+test("the streak line appears on the back display only while the streak is shown", () => {
+  for (const mode of ["idle", "outside", "snoozed", "done"]) {
+    const shown = backElements({ ...backState, mode }, 0).map((element) => element.text);
+    const hidden = backElements({ ...backState, mode, showStreak: false }, 0).map((element) => element.text);
+    assert.ok(shown.includes("Streak: 4 days"), mode);
+    assert.ok(!hidden.some((line) => line.startsWith("Streak")), mode);
+  }
+});
+
 test("the eye move shows its window scene and the done state still shows a cheering person", () => {
   const common = {
     routineId: "quick",

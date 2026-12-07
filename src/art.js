@@ -6,6 +6,7 @@ const FRONT_W = 72;
 const FRONT_H = 16;
 const INK = "w";
 const DIM = "s";
+const BACK_LINES = 6;
 export const INFO_X = 16;
 const frontCanvas = createCanvas(FRONT_W, FRONT_H);
 const figureCanvas = createCanvas(INFO_X, FRONT_H);
@@ -48,7 +49,9 @@ export function figureKey(state, now) {
 /** The info area as ["t", x, y, text, colour] and ["d", x, y, count, total, gap, radius] items, in front coordinates. */
 function infoItems(state, now) {
   if (state.mode === "done") {
-    return [["t", 18, 1, "NICE! " + state.stats.breaks + " TODAY", "G"], ["t", 18, 9, "STREAK " + state.stats.streak + "D", DIM]];
+    const items = [["t", 18, 1, "NICE! " + state.stats.breaks + " TODAY", "G"]];
+    if (state.showStreak !== false) items.push(["t", 18, 9, "STREAK " + state.stats.streak + "D", DIM]);
+    return items;
   }
   if (state.mode === "paused") return [["t", 18, 1, moveById(state.moveId).label, "K"], ["t", 18, 9, "PAUSED", "y"]];
   if (state.mode === "routine") {
@@ -119,7 +122,7 @@ export function backInputs(state) {
   const stats = state.stats;
   return JSON.stringify([
     state.mode, state.routineId, state.moveId, state.stepIndex, state.totalSteps,
-    stats.breaks, stats.minutes, stats.streak,
+    stats.breaks, stats.minutes, stats.streak, state.showStreak !== false,
     state.workStart, Boolean(state.nextBreakAt), state.nextBreakText, state.nextSnoozeText,
   ]);
 }
@@ -128,6 +131,7 @@ export function backElements(state, now) {
   const routineName = ROUTINES[state.routineId].name;
   const move = state.moveId ? moveById(state.moveId) : null;
   const lines = [];
+  const streak = state.showStreak === false ? [] : ["Streak: " + state.stats.streak + " days"];
   if (state.mode === "routine" || state.mode === "paused") {
     lines.push(routineName + " / " + (state.stepIndex + 1) + "/" + state.totalSteps);
     lines.push(move.name);
@@ -144,30 +148,30 @@ export function backElements(state, now) {
     lines.push("Nice work!");
     lines.push(state.stats.breaks + " breaks today");
     lines.push(state.stats.minutes + " minutes moved");
-    lines.push("Streak: " + state.stats.streak + " days");
+    lines.push(...streak);
   } else if (state.mode === "outside") {
     lines.push("Outside work hours");
     lines.push("See you at " + state.workStart);
     lines.push(state.stats.breaks + " breaks today");
-    lines.push("Streak: " + state.stats.streak + " days");
+    lines.push(...streak);
   } else if (state.mode === "snoozed") {
     lines.push("Break reminder snoozed");
     lines.push("Back at " + state.nextSnoozeText);
     lines.push(state.stats.breaks + " breaks today");
-    lines.push("Streak: " + state.stats.streak + " days");
+    lines.push(...streak);
   } else {
     lines.push(routineName + " routine");
     lines.push(state.stats.breaks + " breaks today");
     lines.push(state.stats.minutes + " minutes moved");
-    lines.push("Streak: " + state.stats.streak + " days");
+    lines.push(...streak);
     lines.push(state.nextBreakAt ? "Next: " + state.nextBreakText : "Reminders off");
     lines.push("Wheel: pick  Start: go");
   }
   const color = "#E0E0E0FF";
-  return lines.slice(0, 6).map((line, index) => ({
+  return Array.from({ length: BACK_LINES }, (_, index) => ({
     id: "back-" + index,
     type: "text",
-    text: line.slice(0, 23),
+    text: (lines[index] || " ").slice(0, 23),
     x: 4,
     y: 7 + index * 12,
     font: "small",
