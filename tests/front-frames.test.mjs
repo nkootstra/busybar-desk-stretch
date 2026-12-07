@@ -138,6 +138,13 @@ test("done-screen counts match direct text for any count", () => {
   }
 });
 
+test("a hidden streak leaves the second line of the done screen empty", () => {
+  const xpm = drawFront({ ...common, mode: "done", moveId: "eyes", showStreak: false }, 1000);
+  assertFrontText(xpm, 18, 1, "NICE! 1 TODAY", "G", 54);
+  const rows = xpmRows(xpm);
+  for (let row = 9; row < 14; row++) assert.equal(rows[row].slice(18), ".".repeat(54));
+});
+
 test("dot-sprite fallbacks match direct dot drawing", () => {
   const routine = {
     ...common,
