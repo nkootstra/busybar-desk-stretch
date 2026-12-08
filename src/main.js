@@ -1,5 +1,5 @@
 import manifest from "./appmeta/manifest.json";
-import { backElements, drawFront } from "./art.js";
+import { INFO_X, backElements, drawFigurePart, drawInfoPart, infoKey } from "./art.js";
 import { bitmap, draw, loadBusySnapshot, loadSettings, loadTime, playSound } from "./bar.js";
 import { moveById } from "./moves.js";
 import {
@@ -60,7 +60,8 @@ let stopped = false;
 let timer = 0;
 let sending = false;
 let tickRequested = false;
-let shownFront = null;
+let shownFigure = null;
+let shownInfo = "";
 let shownBack = "";
 let unbind = null;
 let currentWorkStart = "09:00";
@@ -288,10 +289,15 @@ function backKey(elements) {
 function makeFrame(now) {
   const state = backState(now);
   const elements = [];
-  const xpm = drawFront(state, now);
-  if (xpm !== shownFront) {
-    shownFront = xpm;
-    elements.push(bitmap("front", xpm, 0, 0, "front"));
+  const figure = drawFigurePart(state, now);
+  if (figure !== shownFigure) {
+    shownFigure = figure;
+    elements.push(bitmap("fig", figure, 0, 0, "front"));
+  }
+  const info = infoKey(state, now);
+  if (info !== shownInfo) {
+    shownInfo = info;
+    elements.push(bitmap("info", drawInfoPart(state, now), INFO_X, 0, "front"));
   }
   const back = backElements(state, now);
   const key = backKey(back);
@@ -307,8 +313,8 @@ function makeFrame(now) {
     light = "#FFC830FF";
     lastNudgeLightAt = now;
   }
-  if (light && elements.length === 0 && shownFront) {
-    elements.push(bitmap("front", shownFront, 0, 0, "front"));
+  if (light && elements.length === 0 && shownFigure) {
+    elements.push(bitmap("fig", shownFigure, 0, 0, "front"));
   }
   return { elements, light };
 }
@@ -316,10 +322,10 @@ function makeFrame(now) {
 function sendFrame(elements, light) {
   return draw(APP, elements, light).then(
     (accepted) => {
-      if (!accepted) shownFront = shownBack = "";
+      if (!accepted) shownFigure = shownInfo = shownBack = "";
     },
     (error) => {
-      shownFront = shownBack = "";
+      shownFigure = shownInfo = shownBack = "";
       report(error);
     },
   );

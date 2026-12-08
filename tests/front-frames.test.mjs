@@ -195,3 +195,18 @@ test("a backward clock jump keeps the current move at its first frame and full c
     drawFront({ ...state, stepStartedAt: 0 }, 0),
   );
 });
+
+const MODES = ["routine", "paused", "done", "nudge", "snoozed", "outside", "idle", "off"];
+
+test("no front state draws in columns 16 and 17", () => {
+  for (const mode of MODES) {
+    for (const [stepIndex, move] of MOVES.entries()) {
+      for (let now = 0; now <= 8000; now += 25) {
+        const state = { ...common, mode: mode === "off" ? "idle" : mode, moveId: move.id, stepIndex, pausedAt: now >> 1 };
+        if (mode === "off") state.nextBreakAt = null;
+        const rows = xpmRows(drawFront(state, now));
+        assert.equal(rows.some((row) => row.slice(16, 18) !== ".."), false, mode + " " + move.id + " at " + now);
+      }
+    }
+  }
+});
