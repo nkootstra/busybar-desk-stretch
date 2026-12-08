@@ -1,5 +1,5 @@
 import manifest from "./appmeta/manifest.json";
-import { INFO_X, backElements, backInputs, drawFigurePart, drawInfoPart, infoKey } from "./art.js";
+import { INFO_X, backElements, backInputs, drawFigurePart, drawInfoPart, figureKey, infoKey } from "./art.js";
 import { bitmap, draw, loadBusySnapshot, loadSettings, loadTime, playSound } from "./bar.js";
 import { moveById } from "./moves.js";
 import {
@@ -61,6 +61,7 @@ let timer = 0;
 let sending = false;
 let tickRequested = false;
 let shownFigure = null;
+let shownFigureKey = "";
 let shownInfo = "";
 let shownBack = "";
 let shownBackInputs = "";
@@ -290,10 +291,14 @@ function backKey(elements) {
 function makeFrame(now) {
   const state = backState(now);
   const elements = [];
-  const figure = drawFigurePart(state, now);
-  if (figure !== shownFigure) {
-    shownFigure = figure;
-    elements.push(bitmap("fig", figure, 0, 0, "front"));
+  const figureId = figureKey(state, now);
+  if (figureId !== shownFigureKey) {
+    shownFigureKey = figureId;
+    const figure = drawFigurePart(state, now, figureId);
+    if (figure !== shownFigure) {
+      shownFigure = figure;
+      elements.push(bitmap("fig", figure, 0, 0, "front"));
+    }
   }
   const info = infoKey(state, now);
   if (info !== shownInfo) {
@@ -327,10 +332,10 @@ function makeFrame(now) {
 function sendFrame(elements, light) {
   return draw(APP, elements, light).then(
     (accepted) => {
-      if (!accepted) shownFigure = shownInfo = shownBack = shownBackInputs = "";
+      if (!accepted) shownFigure = shownFigureKey = shownInfo = shownBack = shownBackInputs = "";
     },
     (error) => {
-      shownFigure = shownInfo = shownBack = shownBackInputs = "";
+      shownFigure = shownFigureKey = shownInfo = shownBack = shownBackInputs = "";
       report(error);
     },
   );
