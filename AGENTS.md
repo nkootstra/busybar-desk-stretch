@@ -12,7 +12,7 @@ remote, publish the repository, or submit a catalog manifest until the user expl
 - The front is two XPM2 bitmaps: the 16×16 figure at x 0 and the 56×16 info area at x 16; the back is 160×80 grey. Keep app frames inside the palette in `src/canvas.js`.
 - Time comes from `GET /api/time`; the BUSY timer snapshot is `GET /api/busy/snapshot`. Do not mutate timer state.
 - Use only local BUSY Bar APIs. No internet requests or extra hardware.
-- Keep writes to `localStorage` to completed routines only.
+- Write `localStorage` only when a routine completes or the reminder schedule changes.
 
 ## Layout
 

@@ -24,6 +24,7 @@ const BUSY_POLL_MS = 30000;
 const TIME_REFRESH_MS = 30 * 60000;
 const DONE_MS = 5000;
 const STORE_KEY = "stats";
+const SCHEDULE_KEY = "schedule";
 const NUDGE_SOUND = "shared/sounds/calendar_event_starts.snd";
 const STEP_SOUND = "shared/sounds/volume_change.snd";
 const DONE_SOUND = "shared/sounds/calendar_reminder_ends.snd";
@@ -74,19 +75,19 @@ function report(error) {
   console.error(APP + ": " + (error && error.message ? error.message : String(error)));
 }
 
-function readStore() {
+function readStore(key = STORE_KEY) {
   try {
     if (typeof localStorage === "undefined") return null;
-    const stored = localStorage.getItem(STORE_KEY);
+    const stored = localStorage.getItem(key);
     return stored ? JSON.parse(stored) : null;
   } catch (error) {
     return null;
   }
 }
 
-function writeStore(value) {
+function writeStore(value, key = STORE_KEY) {
   try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(STORE_KEY, JSON.stringify(value));
+    if (typeof localStorage !== "undefined") localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {}
 }
 
@@ -132,6 +133,27 @@ function nextAllowedSnooze(now) {
   return calculateSnoozeUntil(localNow(now), settings) - offset * 60000;
 }
 
+function saveSchedule() {
+  const snoozed = mode === "snoozed";
+  const at = snoozed ? nextSnooze : nextBreak;
+  if (at !== null) writeStore({ at, snoozed, interval: intervalMinutes(settings), day: dateText() }, SCHEDULE_KEY);
+}
+
+function restoreSchedule(now) {
+  const saved = readStore(SCHEDULE_KEY);
+  const interval = intervalMinutes(settings);
+  if (!interval || !saved || !Number.isFinite(saved.at) || saved.interval !== interval) return false;
+  if (saved.at <= now && saved.day !== dateText(now)) return false;
+  if (saved.snoozed === true && saved.at > now) {
+    mode = "snoozed";
+    nextSnooze = Math.min(saved.at, nextAllowedSnooze(now));
+    nextBreak = null;
+    return true;
+  }
+  nextBreak = Math.min(saved.at, nextBreakAt(now, interval));
+  return true;
+}
+
 function setRoutine(id) {
   routineId = id in ROUTINES ? id : "quick";
 }
@@ -167,6 +189,7 @@ function finishRoutine(now) {
   doneUntil = now + DONE_MS;
   nextBreak = nextBreakAt(now, intervalMinutes(settings));
   nextSnooze = null;
+  saveSchedule();
   lastNudgeLightAt = 0;
   if (settings.sound) playSound(APP, DONE_SOUND).catch(report);
 }
@@ -191,6 +214,7 @@ function cancelRoutine(now) {
   routineActiveMs = 0;
   nextBreak = nextBreakAt(now, intervalMinutes(settings));
   nextSnooze = null;
+  saveSchedule();
 }
 
 function enterNudge(now) {
@@ -466,6 +490,7 @@ function onInput(event) {
       mode = "snoozed";
       nextSnooze = nextAllowedSnooze(now);
       nextBreak = null;
+      saveSchedule();
     } else if (mode === "routine") {
       advanceRoutine(now, false, 1);
     }
@@ -517,9 +542,12 @@ function main() {
     offsetAt = Date.now();
     stats = statsForToday();
     const now = Date.now();
-    nextBreak = nextBreakAt(now, intervalMinutes(settings));
     mode = withinWorkHours(localDate(localNow(now)), settings) ? "idle" : "outside";
     nextSnooze = null;
+    if (!restoreSchedule(now)) {
+      nextBreak = nextBreakAt(now, intervalMinutes(settings));
+      saveSchedule();
+    }
     currentWorkStart = mode === "outside" ? formatClock(parseClock(settings.work_start, 9 * 60)) : workStartText();
     tick();
   }).catch(report);
