@@ -91,6 +91,16 @@ export function drawFront(state, now) {
   return toXpm(frontCanvas);
 }
 
+/** Equal inputs mean that `backElements` gives the same lines. */
+export function backInputs(state) {
+  const stats = state.stats;
+  return JSON.stringify([
+    state.mode, state.routineId, state.moveId, state.stepIndex, state.totalSteps,
+    stats.breaks, stats.minutes, stats.streak,
+    state.workStart, Boolean(state.nextBreakAt), state.nextBreakText, state.nextSnoozeText,
+  ]);
+}
+
 export function backElements(state, now) {
   const routineName = ROUTINES[state.routineId].name;
   const move = state.moveId ? moveById(state.moveId) : null;
