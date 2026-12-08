@@ -1,5 +1,5 @@
 import manifest from "./appmeta/manifest.json";
-import { backElements, drawFront } from "./art.js";
+import { INFO_X, backElements, backInputs, drawFigurePart, drawInfoPart, figureKey, infoKey } from "./art.js";
 import { bitmap, draw, loadBusySnapshot, loadSettings, loadTime, playSound } from "./bar.js";
 import { moveById } from "./moves.js";
 import {
@@ -60,8 +60,13 @@ let stopped = false;
 let timer = 0;
 let sending = false;
 let tickRequested = false;
-let shownFront = null;
+let shownFigure = null;
+let shownFigureKey = "";
+let shownInfo = "";
 let shownBack = "";
+let shownBackInputs = "";
+let shownInfoBitmap = "";
+let shownBackElements = null;
 let unbind = null;
 let currentWorkStart = "09:00";
 
@@ -287,17 +292,34 @@ function backKey(elements) {
 
 function makeFrame(now) {
   const state = backState(now);
-  const elements = [];
-  const xpm = drawFront(state, now);
-  if (xpm !== shownFront) {
-    shownFront = xpm;
-    elements.push(bitmap("front", xpm, 0, 0, "front"));
+  let figureChanged = false;
+  let infoChanged = false;
+  let backChanged = false;
+  const figureId = figureKey(state, now);
+  if (figureId !== shownFigureKey) {
+    shownFigureKey = figureId;
+    const figure = drawFigurePart(state, now, figureId);
+    if (figure !== shownFigure) {
+      shownFigure = figure;
+      figureChanged = true;
+    }
   }
-  const back = backElements(state, now);
-  const key = backKey(back);
-  if (key !== shownBack) {
-    shownBack = key;
-    for (const element of back) elements.push(element);
+  const info = infoKey(state, now);
+  if (info !== shownInfo) {
+    shownInfo = info;
+    shownInfoBitmap = drawInfoPart(state, now);
+    infoChanged = true;
+  }
+  const inputs = backInputs(state);
+  if (inputs !== shownBackInputs) {
+    shownBackInputs = inputs;
+    const back = backElements(state, now);
+    const key = backKey(back);
+    if (key !== shownBack) {
+      shownBack = key;
+      shownBackElements = back;
+      backChanged = true;
+    }
   }
   let light = null;
   if (mode === "nudge" && settings.glow && (!lastNudgeLightAt || now - lastNudgeLightAt >= BUSY_POLL_MS)) {
@@ -307,19 +329,23 @@ function makeFrame(now) {
     light = "#FFC830FF";
     lastNudgeLightAt = now;
   }
-  if (light && elements.length === 0 && shownFront) {
-    elements.push(bitmap("front", shownFront, 0, 0, "front"));
-  }
+  // Another client can draw over and clear these elements, so a quiet-screen change sends them all.
+  const quiet = mode !== "routine" && mode !== "nudge";
+  const whole = light !== null || (quiet && (figureChanged || infoChanged || backChanged));
+  const elements = [];
+  if (shownFigure && (figureChanged || whole)) elements.push(bitmap("fig", shownFigure, 0, 0, "front"));
+  if (shownInfoBitmap && (infoChanged || whole)) elements.push(bitmap("info", shownInfoBitmap, INFO_X, 0, "front"));
+  if (shownBackElements && (backChanged || whole)) for (const element of shownBackElements) elements.push(element);
   return { elements, light };
 }
 
 function sendFrame(elements, light) {
   return draw(APP, elements, light).then(
     (accepted) => {
-      if (!accepted) shownFront = shownBack = "";
+      if (!accepted) shownFigure = shownFigureKey = shownInfo = shownBack = shownBackInputs = "";
     },
     (error) => {
-      shownFront = shownBack = "";
+      shownFigure = shownFigureKey = shownInfo = shownBack = shownBackInputs = "";
       report(error);
     },
   );
@@ -333,8 +359,8 @@ function updateTimeOffset(now) {
   }).catch(report);
 }
 
-function wakeDelay(now) {
-  if (mode === "routine" || mode === "nudge") return FRAME_MS;
+function wakeDelay(now, started) {
+  if (mode === "routine" || mode === "nudge") return Math.max(1, started + FRAME_MS - now);
   if (mode === "done") return Math.max(1, Math.min(IDLE_REFRESH_MS, doneUntil - now));
   let target = now + IDLE_REFRESH_MS;
   if (mode === "snoozed" && nextSnooze !== null) target = Math.min(target, nextSnooze);
@@ -379,7 +405,7 @@ function tick() {
   }
   const schedule = () => {
     if (stopped) return;
-    timer = setTimeout(tick, wakeDelay(Date.now()));
+    timer = setTimeout(tick, wakeDelay(Date.now(), started));
   };
   if (pending) pending.then(() => {
     if (tickRequested) {

@@ -52,7 +52,9 @@ function fillPose(move, elapsed, pose) {
   const frames = move.frames;
   if (!frames || frames.length === 0) return false;
   if (!Number.isFinite(elapsed) || elapsed < 0) elapsed = 0;
-  const phase = Math.floor(((elapsed % LOOP_MS) * UNIT) / LOOP_MS);
+  const loops = Math.max(1, Math.ceil(frames[frames.length - 1].at));
+  const cycle = loops * UNIT;
+  const phase = Math.floor(((elapsed % (loops * LOOP_MS)) * UNIT) / LOOP_MS);
   let fromIndex = frames.length - 1;
   for (let i = 0; i < frames.length; i++) {
     if (Math.floor(frames[i].at * UNIT) <= phase) fromIndex = i;
@@ -61,9 +63,9 @@ function fillPose(move, elapsed, pose) {
   const from = frames[fromIndex];
   const to = frames[(fromIndex + 1) % frames.length];
   const start = Math.floor(from.at * UNIT);
-  const end = Math.floor(to.at * UNIT) + (to.at <= from.at ? UNIT : 0);
+  const end = Math.floor(to.at * UNIT) + (to.at <= from.at ? cycle : 0);
   const span = end - start;
-  const shiftedPhase = phase < start ? phase + UNIT : phase;
+  const shiftedPhase = phase < start ? phase + cycle : phase;
   const progress = span ? Math.floor((((shiftedPhase - start) * UNIT) / span)) : 0;
   const amount = ease(Math.min(UNIT, progress));
   for (let i = 0; i < POINTS.length; i++) {
@@ -87,6 +89,12 @@ export function poseAt(move, elapsed) {
     result[point] = [POSE_BUFFER[offset], POSE_BUFFER[offset + 1]];
   }
   return result;
+}
+
+/** The joints of `move` at `elapsed`, and the cheer flag: equal keys draw the same figure. "" for a move without keyframes. */
+export function poseKey(move, elapsed, cheer = false) {
+  if (!fillPose(move, elapsed, POSE_BUFFER)) return "";
+  return POSE_BUFFER.join(",") + (cheer ? "c" : "");
 }
 
 function line(cv, x, y, endX, endY, color) {
@@ -117,9 +125,18 @@ export function drawFigure(cv, move, elapsed = 0, cheer = false) {
   }
 }
 
+function birdX(elapsed) {
+  if (!Number.isFinite(elapsed) || elapsed < 0) elapsed = 0;
+  return 3 + Math.floor((elapsed / 250) % 8);
+}
+
+/** Equal for two times exactly when `drawEyeBreak` draws the same pixels for them. */
+export function eyeBreakKey(elapsed) {
+  return String(birdX(elapsed));
+}
+
 export function drawEyeBreak(cv, elapsed) {
   const bird = "w";
-  if (!Number.isFinite(elapsed) || elapsed < 0) elapsed = 0;
   const height = Math.min(16, cv.h);
   const width = Math.min(16, cv.w);
   for (let y = 0; y < height; y++) {
@@ -127,10 +144,10 @@ export function drawEyeBreak(cv, elapsed) {
     const destination = y * cv.w;
     for (let x = 0; x < width; x++) cv.px[destination + x] = source[x];
   }
-  const birdX = 3 + Math.floor((elapsed / 250) % 8);
-  set(cv, birdX, 5, bird);
-  set(cv, birdX + 1, 4, bird);
-  set(cv, birdX + 2, 5, bird);
+  const x = birdX(elapsed);
+  set(cv, x, 5, bird);
+  set(cv, x + 1, 4, bird);
+  set(cv, x + 2, 5, bird);
 }
 
 export function frameForMove(move, elapsed, isCheer = false) {

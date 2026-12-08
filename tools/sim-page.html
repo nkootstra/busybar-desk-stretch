@@ -95,7 +95,7 @@ const back = document.getElementById("back");
 const backContext = back.getContext("2d");
 const bar = {
   offsetMin:60, localStart:0, realStart:0, store:{}, settings:{}, busy:false,
-  handler:null, front:null, back:{}, sounds:[], now() { return this.localStart - this.offsetMin * 60000 + Date.now() - this.realStart; },
+  handler:null, front:{}, back:{}, sounds:[], now() { return this.localStart - this.offsetMin * 60000 + Date.now() - this.realStart; },
 };
 window.__bar = bar;
 window.__store = {
@@ -120,7 +120,7 @@ window.fetch = (url,init={}) => {
     if (!body.elements || body.elements.length === 0) return reply(400,null);
     for (const element of body.elements) {
       if (element.display === "back") bar.back[element.id] = element;
-      else if (element.id === "front") bar.front = element.data;
+      else bar.front[element.id] = element;
     }
     if (body.led_notification_color) flashLed();
     paint();
@@ -147,20 +147,21 @@ function flashLed() {
   led.classList.add("on");
   setTimeout(() => led.classList.remove("on"),700);
 }
-function paintFront(xpm) {
-  if (!xpm) return;
-  const lines = xpm.split("\n");
-  const [width,height,count] = lines[1].split(" ").map(Number);
-  const palette = {};
-  for (const line of lines.slice(2,2+count)) {
-    const [key,,hex] = line.split(" ");
-    palette[key] = hex;
-  }
-  const rows = lines.slice(2+count,2+count+height);
+function paintFront(parts) {
   frontContext.fillStyle = "#000"; frontContext.fillRect(0,0,front.width,front.height);
-  for (let y=0;y<height;y++) for (let x=0;x<width;x++) {
-    frontContext.fillStyle = palette[rows[y][x]] || "#000";
-    frontContext.fillRect(x*8,y*8,8,8);
+  for (const part of Object.values(parts)) {
+    const lines = part.data.split("\n");
+    const [width,height,count] = lines[1].split(" ").map(Number);
+    const palette = {};
+    for (const line of lines.slice(2,2+count)) {
+      const [key,,hex] = line.split(" ");
+      palette[key] = hex;
+    }
+    const rows = lines.slice(2+count,2+count+height);
+    for (let y=0;y<height;y++) for (let x=0;x<width;x++) {
+      frontContext.fillStyle = palette[rows[y][x]] || "#000";
+      frontContext.fillRect((part.x+x)*8,(part.y+y)*8,8,8);
+    }
   }
 }
 function paintBack() {
@@ -178,7 +179,7 @@ function launch() {
   const current=++run;
   setTimeout(() => {
     if (current!==run) return;
-    bar.handler=null; bar.front=null; bar.back={}; paint();
+    bar.handler=null; bar.front={}; bar.back={}; paint();
     bar.localStart=Date.parse(document.getElementById("date").value+"T"+(document.getElementById("time").value||"09:00")+":00Z");
     bar.realStart=Date.now();
     bar.settings={

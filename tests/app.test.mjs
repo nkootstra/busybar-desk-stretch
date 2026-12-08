@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { createCanvas, text } from "../src/canvas.js";
 import { builtApp, launch } from "../tools/sim.mjs";
 
 let app;
@@ -185,4 +186,65 @@ test("unchanged idle minutes do not redraw the displays", async () => {
   const draws = bar.draws;
   await bar.advance(10000);
   assert.equal(bar.draws, draws);
+});
+
+test("routine frames start every 125 ms while the display takes 50 ms to answer", async () => {
+  const bar = await launch(app, { drawMs: 50 });
+  await bar.press("start");
+  const from = bar.drawTimes.length;
+  await bar.advance(2000);
+  const times = bar.drawTimes.slice(from);
+  assert.ok(times.length >= 3, "frames drawn: " + times.length);
+  for (const at of times) assert.equal((at - times[0]) % 125, 0, "frame at +" + (at - times[0]) + " ms");
+});
+
+test("a routine sends the info part only when its second changes", async () => {
+  const bar = await launch(app);
+  await bar.press("start");
+  const before = bar.sent.length;
+  await bar.advance(3000);
+  const sent = bar.sent.slice(before);
+  const info = sent.filter((ids) => ids.includes("info")).length;
+  assert.ok(info >= 3 && info <= 4, "info sent " + info + " times");
+  assert.ok(sent.some((ids) => ids.includes("fig") && !ids.includes("info")), "no figure frame without the info part");
+});
+
+test("pausing a routine shows PAUSED in the same refresh", async () => {
+  const bar = await launch(app);
+  await bar.press("start");
+  await bar.advance(4000);
+  await bar.press("start");
+  const expected = createCanvas(72, 16);
+  text(expected, 18, 9, "PAUSED", "y");
+  for (let row = 9; row < 14; row++) assert.equal(bar.front[row].slice(18), expected.px.slice(row * 72 + 18, (row + 1) * 72).join(""));
+});
+
+test("a refused routine draw sends both front parts again", async () => {
+  const bar = await launch(app);
+  await bar.press("start");
+  await bar.advance(1000);
+  bar.drawStatus = 409;
+  await bar.advance(1000);
+  const before = bar.sent.length;
+  bar.drawStatus = 200;
+  await bar.advance(250);
+  assert.ok(bar.sent.length > before);
+  for (const id of ["fig", "info", "back-0"]) assert.ok(bar.sent[before].includes(id), id);
+});
+
+test("after another client clears the display, the next idle change sends the whole screen", async () => {
+  const bar = await launch(app);
+  bar.clearDisplay();
+  await bar.advance(60000);
+  assert.deepEqual(Object.keys(bar.frontParts).sort(), ["fig", "info"]);
+  assert.equal(bar.text("back-0"), "Quick routine");
+});
+
+test("the nudge glow sends the whole screen again", async () => {
+  const bar = await launch(app, { settings: { interval: "30" } });
+  await bar.advance(30 * 60000);
+  bar.clearDisplay();
+  await bar.advance(30000);
+  assert.deepEqual(Object.keys(bar.frontParts).sort(), ["fig", "info"]);
+  assert.equal(bar.text("back-0"), "A small reset");
 });
