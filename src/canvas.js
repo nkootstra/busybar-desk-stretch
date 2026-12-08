@@ -44,19 +44,6 @@ export function rect(cv, x, y, w, h, c) {
 export function disc(cv, cx, cy, r, c) {
   for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * 0.6) set(cv, cx + i, cy + j, c);
 }
-/** Draws rows of palette characters; spaces are transparent, and the part outside the canvas is dropped. */
-export function sprite(cv, x, y, rows) {
-  const first = Math.max(0, -x);
-  for (let j = Math.max(0, -y); j < rows.length && y + j < cv.h; j++) {
-    const row = rows[j];
-    const at = (y + j) * cv.w + x;
-    const end = Math.min(row.length, cv.w - x);
-    for (let i = first; i < end; i++) {
-      const c = row[i];
-      if (c !== " ") cv.px[at + i] = c;
-    }
-  }
-}
 /** Copies a horizontal slice [x0, x1) of `src` onto `dst`, shifted by dx. Pixels pushed off the edge are dropped. */
 export function blitSlice(dst, src, x0, x1, dx) {
   const w = src.w;
@@ -196,16 +183,6 @@ export function text(cv, x, y, str, color, scale = 1) {
     cx += (g[0].length + 1) * scale;
   }
   return cx;
-}
-/** `str` as a sprite in one colour, or in the colour `color(n)` gives for letter n: for text drawn on every frame. */
-export function textSprite(str, color) {
-  const rows = ["", "", "", "", ""];
-  for (let n = 0; n < str.length; n++) {
-    const g = FONT[str[n]] || FONT["?"];
-    const c = typeof color === "function" ? color(n) : color;
-    for (let j = 0; j < 5; j++) rows[j] += (n ? " " : "") + g[j].replace(/#/g, c).replace(/\./g, " ");
-  }
-  return rows;
 }
 /**
  * A sine wave in whole numbers: SINE[i] is the sine of i/64 of a turn, times 16. The bar's runtime allocates
