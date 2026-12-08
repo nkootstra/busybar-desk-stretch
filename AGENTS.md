@@ -9,7 +9,7 @@ remote, publish the repository, or submit a catalog manifest until the user expl
 - Keep `src/main.js` as the entry point; it must not export anything.
 - `listen("input", ...)` and pending timers keep the app alive. Back must clear timers and release the listener.
 - Use short button actions. Keep API requests infrequent, one display request in flight, and redraw only changed elements.
-- The front is a 72×16 XPM2 bitmap; the back is 160×80 grey. Keep app frames inside the palette in `src/canvas.js`.
+- The front is two XPM2 bitmaps: the 16×16 figure at x 0 and the 56×16 info area at x 16; the back is 160×80 grey. Keep app frames inside the palette in `src/canvas.js`.
 - Time comes from `GET /api/time`; the BUSY timer snapshot is `GET /api/busy/snapshot`. Do not mutate timer state.
 - Use only local BUSY Bar APIs. No internet requests or extra hardware.
 - Keep writes to `localStorage` to completed routines only.

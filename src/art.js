@@ -6,7 +6,10 @@ const FRONT_W = 72;
 const FRONT_H = 16;
 const INK = "w";
 const DIM = "s";
+export const INFO_X = 16;
 const frontCanvas = createCanvas(FRONT_W, FRONT_H);
+const figureCanvas = createCanvas(INFO_X, FRONT_H);
+const infoCanvas = createCanvas(FRONT_W - INFO_X, FRONT_H);
 const routineDotX = 34;
 const routineDotY = 14;
 const routineDotGap = 4;
@@ -23,51 +26,69 @@ function figure(cv, state, now) {
   else drawFigure(cv, move, animationNow - state.stepStartedAt, state.mode === "done");
 }
 
-export function drawFront(state, now) {
-  const cv = frontCanvas;
-  cv.px.fill(".");
-  if (state.mode === "routine" || state.mode === "paused" || state.mode === "done") {
-    figure(cv, state, now);
-    if (state.mode === "done") {
-      text(cv, 18, 1, "NICE! " + state.stats.breaks + " TODAY", "G");
-      text(cv, 18, 9, "STREAK " + state.stats.streak + "D", DIM);
-    } else {
-      const move = moveById(state.moveId);
-      if (state.mode === "paused") {
-        text(cv, 18, 1, move.label, "K");
-        text(cv, 18, 9, "PAUSED", "y");
-      } else {
-        text(cv, 18, 1, move.label, INK);
-        const elapsed = Math.max(0, now - state.stepStartedAt);
-        const left = Math.max(0, Math.ceil((move.duration * 1000 - elapsed) / 1000));
-        text(cv, 18, 9, "0:" + String(left).padStart(2, "0"), "y");
-        dots(cv, routineDotX, routineDotY, state.stepIndex + 1, state.totalSteps, "G", routineDotGap, routineDotRadius);
-      }
-    }
-  } else if (state.mode === "nudge") {
-    drawFigure(cv, moveById("reach"), now - state.nudgeStartedAt);
-    text(cv, 18, 1, "STRETCH?", "y");
-    text(cv, 18, 9, "START: 1 MIN", INK);
-  } else if (state.mode === "snoozed") {
-    drawFigure(cv, moveById("neck"), now);
-    text(cv, 18, 1, "SNOOZED", DIM);
-    text(cv, 18, 9, "10 MIN", INK);
-  } else if (state.mode === "outside") {
-    drawFigure(cv, moveById("neck"), now);
-    text(cv, 18, 1, "OFF HOURS", DIM);
-    text(cv, 18, 9, "SEE YOU " + state.workStart, INK);
-  } else {
-    drawFigure(cv, moveById("neck"), now);
-    if (!state.nextBreakAt) {
-      text(cv, 18, 1, "BREAKS OFF", DIM);
-      text(cv, 18, 9, state.stats.breaks + " TODAY", INK);
-    } else {
-      const minutes = Math.max(0, Math.ceil((state.nextBreakAt - now) / 60000));
-      text(cv, 18, 1, "NEXT IN " + minutes + "M", INK);
-      dots(cv, 20, 12, state.stats.breaks, 6);
-    }
+function paintFigure(cv, state, now) {
+  if (state.mode === "routine" || state.mode === "paused" || state.mode === "done") figure(cv, state, now);
+  else if (state.mode === "nudge") drawFigure(cv, moveById("reach"), now - state.nudgeStartedAt);
+  else drawFigure(cv, moveById("neck"), now);
+}
+
+/** The info area as ["t", x, y, text, colour] and ["d", x, y, count, total, gap, radius] items, in front coordinates. */
+function infoItems(state, now) {
+  if (state.mode === "done") {
+    return [["t", 18, 1, "NICE! " + state.stats.breaks + " TODAY", "G"], ["t", 18, 9, "STREAK " + state.stats.streak + "D", DIM]];
   }
-  return toXpm(cv);
+  if (state.mode === "paused") return [["t", 18, 1, moveById(state.moveId).label, "K"], ["t", 18, 9, "PAUSED", "y"]];
+  if (state.mode === "routine") {
+    const move = moveById(state.moveId);
+    const elapsed = Math.max(0, now - state.stepStartedAt);
+    const left = Math.max(0, Math.ceil((move.duration * 1000 - elapsed) / 1000));
+    return [
+      ["t", 18, 1, move.label, INK],
+      ["t", 18, 9, "0:" + String(left).padStart(2, "0"), "y"],
+      ["d", routineDotX, routineDotY, state.stepIndex + 1, state.totalSteps, routineDotGap, routineDotRadius],
+    ];
+  }
+  if (state.mode === "nudge") return [["t", 18, 1, "STRETCH?", "y"], ["t", 18, 9, "START: 1 MIN", INK]];
+  if (state.mode === "snoozed") return [["t", 18, 1, "SNOOZED", DIM], ["t", 18, 9, "10 MIN", INK]];
+  if (state.mode === "outside") return [["t", 18, 1, "OFF HOURS", DIM], ["t", 18, 9, "SEE YOU " + state.workStart, INK]];
+  if (!state.nextBreakAt) return [["t", 18, 1, "BREAKS OFF", DIM], ["t", 18, 9, state.stats.breaks + " TODAY", INK]];
+  const minutes = Math.max(0, Math.ceil((state.nextBreakAt - now) / 60000));
+  return [["t", 18, 1, "NEXT IN " + minutes + "M", INK], ["d", 20, 12, state.stats.breaks, 6, 7, 2]];
+}
+
+function paintInfo(cv, items, dx) {
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (item[0] === "t") text(cv, item[1] + dx, item[2], item[3], item[4]);
+    else dots(cv, item[1] + dx, item[2], item[3], item[4], "G", item[5], item[6]);
+  }
+}
+
+/** The 16 by 16 figure at the left of the front display. */
+export function drawFigurePart(state, now) {
+  figureCanvas.px.fill(".");
+  paintFigure(figureCanvas, state, now);
+  return toXpm(figureCanvas);
+}
+
+/** Equal keys mean that `drawInfoPart` draws the same pixels. */
+export function infoKey(state, now) {
+  return JSON.stringify(infoItems(state, now));
+}
+
+/** The text and dots right of the figure, from x = INFO_X to the end of the front display. */
+export function drawInfoPart(state, now) {
+  infoCanvas.px.fill(".");
+  paintInfo(infoCanvas, infoItems(state, now), -INFO_X);
+  return toXpm(infoCanvas);
+}
+
+/** The whole front display: the figure part and the info part side by side. */
+export function drawFront(state, now) {
+  frontCanvas.px.fill(".");
+  paintFigure(frontCanvas, state, now);
+  paintInfo(frontCanvas, infoItems(state, now), 0);
+  return toXpm(frontCanvas);
 }
 
 export function backElements(state, now) {

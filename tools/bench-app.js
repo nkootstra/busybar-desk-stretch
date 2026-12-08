@@ -1,5 +1,5 @@
 import manifest from "./appmeta/manifest.json";
-import { backElements, drawFront } from "./art.js";
+import { INFO_X, backElements, drawFigurePart, drawInfoPart, infoKey } from "./art.js";
 import { bitmap, draw } from "./bar.js";
 import { MOVES } from "./moves.js";
 
@@ -7,6 +7,8 @@ const APP = manifest.id;
 const FRAME_MS = 125;
 const FRAME_SAMPLES = 12;
 const totals = { frames: 0, frameMs: 0, renderMs: 0, sendMs: 0, maxFrameMs: 0, maxContext: "", errors: 0 };
+let shownFigure = "";
+let shownInfo = "";
 let shownBack = "";
 
 const scenarios = MOVES.map((move, index) => ({
@@ -62,7 +64,18 @@ function runScenario(scenarioIndex, frameIndex, scenarioStats) {
     workStart: "09:00",
     stats: { breaks: 1, minutes: 1, streak: 0 },
   };
-  const elements = [bitmap("front", drawFront(state, started), 0, 0, "front")];
+  const elements = [];
+  const figure = drawFigurePart(state, started);
+  if (figure !== shownFigure) {
+    shownFigure = figure;
+    elements.push(bitmap("fig", figure, 0, 0, "front"));
+  }
+  const info = infoKey(state, started);
+  if (info !== shownInfo) {
+    shownInfo = info;
+    elements.push(bitmap("info", drawInfoPart(state, started), INFO_X, 0, "front"));
+  }
+  if (elements.length === 0) elements.push(bitmap("fig", figure, 0, 0, "front"));
   const back = backElements(state, started);
   const key = backKey(back);
   if (key !== shownBack) {
