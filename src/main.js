@@ -1,5 +1,5 @@
 import manifest from "./appmeta/manifest.json";
-import { INFO_X, backElements, drawFigurePart, drawInfoPart, infoKey } from "./art.js";
+import { INFO_X, backElements, backInputs, drawFigurePart, drawInfoPart, infoKey } from "./art.js";
 import { bitmap, draw, loadBusySnapshot, loadSettings, loadTime, playSound } from "./bar.js";
 import { moveById } from "./moves.js";
 import {
@@ -63,6 +63,7 @@ let tickRequested = false;
 let shownFigure = null;
 let shownInfo = "";
 let shownBack = "";
+let shownBackInputs = "";
 let unbind = null;
 let currentWorkStart = "09:00";
 
@@ -299,11 +300,15 @@ function makeFrame(now) {
     shownInfo = info;
     elements.push(bitmap("info", drawInfoPart(state, now), INFO_X, 0, "front"));
   }
-  const back = backElements(state, now);
-  const key = backKey(back);
-  if (key !== shownBack) {
-    shownBack = key;
-    for (const element of back) elements.push(element);
+  const inputs = backInputs(state);
+  if (inputs !== shownBackInputs) {
+    shownBackInputs = inputs;
+    const back = backElements(state, now);
+    const key = backKey(back);
+    if (key !== shownBack) {
+      shownBack = key;
+      for (const element of back) elements.push(element);
+    }
   }
   let light = null;
   if (mode === "nudge" && settings.glow && (!lastNudgeLightAt || now - lastNudgeLightAt >= BUSY_POLL_MS)) {
@@ -322,10 +327,10 @@ function makeFrame(now) {
 function sendFrame(elements, light) {
   return draw(APP, elements, light).then(
     (accepted) => {
-      if (!accepted) shownFigure = shownInfo = shownBack = "";
+      if (!accepted) shownFigure = shownInfo = shownBack = shownBackInputs = "";
     },
     (error) => {
-      shownFigure = shownInfo = shownBack = "";
+      shownFigure = shownInfo = shownBack = shownBackInputs = "";
       report(error);
     },
   );
