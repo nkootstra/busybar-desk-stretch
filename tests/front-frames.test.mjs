@@ -118,10 +118,17 @@ test("the idle countdown matches direct text for every configured interval", () 
       ...common,
       mode: "idle",
       moveId: "neck",
+      interval: minutes,
       nextBreakAt: minutes * 60000,
     };
     assertFrontText(drawFront(state, 0), 18, 1, "NEXT IN " + minutes + "M", "w", 50);
   }
+});
+
+test("a reminder further away than the interval shows its clock time and a far weekday", () => {
+  const state = { ...common, mode: "idle", moveId: "neck", interval: 45, nextBreakAt: 46 * 60000, nextBreakText: "10:00" };
+  assertFrontText(drawFront({ ...state, nextBreakDay: "" }, 0), 18, 1, "NEXT AT 10:00", "w", 54);
+  assertFrontText(drawFront({ ...state, nextBreakDay: "MON" }, 0), 18, 1, "MON 10:00", "w", 54);
 });
 
 test("the paused label matches direct text for every move", () => {

@@ -68,8 +68,11 @@ function infoItems(state, now) {
   if (state.mode === "snoozed") return [["t", 18, 1, "SNOOZED", DIM], ["t", 18, 9, "10 MIN", INK]];
   if (state.mode === "outside") return [["t", 18, 1, "OFF HOURS", DIM], ["t", 18, 9, "SEE YOU " + state.workStart, INK]];
   if (!state.nextBreakAt) return [["t", 18, 1, "BREAKS OFF", DIM], ["t", 18, 9, state.stats.breaks + " TODAY", INK]];
-  const minutes = Math.max(0, Math.ceil((state.nextBreakAt - now) / 60000));
-  return [["t", 18, 1, "NEXT IN " + minutes + "M", INK], ["d", 20, 12, state.stats.breaks, 6, 7, 2]];
+  const left = state.nextBreakAt - now;
+  const label = left > state.interval * 60000
+    ? (state.nextBreakDay || "NEXT AT") + " " + state.nextBreakText
+    : "NEXT IN " + Math.max(0, Math.ceil(left / 60000)) + "M";
+  return [["t", 18, 1, label, INK], ["d", 20, 12, state.stats.breaks, 6, 7, 2]];
 }
 
 function paintInfo(cv, items, dx) {

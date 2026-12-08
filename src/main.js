@@ -5,6 +5,7 @@ import { moveById } from "./moves.js";
 import {
   formatClock,
   intervalMinutes,
+  laterWeekday,
   localDate,
   nextBreakAt as calculateNextBreakAt,
   nextWorkStart,
@@ -305,8 +306,10 @@ function backState(now) {
     stats,
     showStreak: settings.streak,
     workStart: currentWorkStart,
+    interval: intervalMinutes(settings),
     nextBreakAt: nextBreak,
     nextBreakText,
+    nextBreakDay: nextLocal ? laterWeekday(localNow(now), nextLocal.getTime()) : "",
     nextSnoozeText,
     now,
   };

@@ -358,3 +358,16 @@ test("the nudge glow sends the whole screen again", async () => {
   assert.deepEqual(Object.keys(bar.frontParts).sort(), ["fig", "info"]);
   assert.equal(bar.text("back-0"), "A small reset");
 });
+
+test("a reminder moved past the workday end shows its time, with the weekday when days away", async () => {
+  const settings = { interval: "45", work_start: "09:00", work_end: "17:30", weekends: false };
+  for (const [date, label] of [["2026-12-03", "NEXT AT 09:00"], ["2026-12-04", "MON 09:00"]]) {
+    const bar = await launch(app, { date, time: "17:00", settings });
+    const expected = createCanvas(72, 16);
+    text(expected, 18, 1, label, "w");
+    for (let row = 1; row < 6; row++) {
+      assert.equal(bar.front[row].slice(18), expected.px.slice(row * 72 + 18, row * 72 + 72).join(""), date + " row " + row);
+    }
+    assert.equal(bar.text("back-4"), "Next: 09:00");
+  }
+});
