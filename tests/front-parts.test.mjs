@@ -18,6 +18,7 @@ function frontState(mode, stepIndex, now) {
     pausedAt: now >> 1,
     nudgeStartedAt: 0,
     nextBreakAt: mode === "off" ? null : 600000,
+    interval: 5,
     nextBreakText: "09:10",
     nextSnoozeText: "09:10",
     workStart: "09:00",

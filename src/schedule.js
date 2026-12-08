@@ -84,6 +84,13 @@ export function updateStats(previous, today, minutes, threshold) {
   return stats;
 }
 
+const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+/** The weekday of local time `at` when it is two or more days after local time `now`, otherwise "". */
+export function laterWeekday(now, at) {
+  return Math.floor(at / DAY) - Math.floor(now / DAY) >= 2 ? WEEKDAYS[localDate(at).getUTCDay()] : "";
+}
+
 export function formatClock(minutes) {
   const hour = Math.floor(minutes / 60);
   const minute = minutes % 60;
