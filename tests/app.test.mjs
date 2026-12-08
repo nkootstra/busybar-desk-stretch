@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { createCanvas, text } from "../src/canvas.js";
 import { builtApp, launch } from "../tools/sim.mjs";
 
 let app;
@@ -56,7 +57,7 @@ test("the wheel selects a routine while idle, and Full reset completes all nine 
   await full.advance(172000);
   assert.equal(full.text("back-0"), "Nice work!");
   assert.equal(JSON.parse(full.store.stats).minutes, 3);
-  assert.equal(full.writes, 1);
+  assert.equal(full.writes, 3);
 });
 
 test("finishing Quick stores one daily completion and shows the done state", async () => {
@@ -71,7 +72,7 @@ test("finishing Quick stores one daily completion and shows the done state", asy
     streak: 0,
     qualifiedDate: "",
   }));
-  assert.equal(bar.writes, 1);
+  assert.equal(bar.writes, 3);
   assert.deepEqual(bar.errors, []);
 });
 
@@ -133,6 +134,96 @@ test("OK snoozes a due reminder for ten minutes", async () => {
   assert.equal(bar.text("back-0"), "A small reset");
 });
 
+test("reopening the app keeps the reminder countdown without a write", async () => {
+  const settings = { interval: "30" };
+  const first = await launch(app, { time: "09:00", settings });
+  assert.equal(first.text("back-4"), "Next: 09:30");
+  const again = await launch(app, { time: "09:10", settings, store: first.store });
+  assert.equal(again.text("back-4"), "Next: 09:30");
+  assert.equal(again.writes, 0);
+});
+
+test("a reminder that fell due while the app was closed nudges on reopening", async () => {
+  const settings = { interval: "30" };
+  const first = await launch(app, { time: "09:00", settings });
+  const again = await launch(app, { time: "09:40", settings, store: first.store });
+  await again.advance(1000);
+  assert.equal(again.text("back-0"), "A small reset");
+});
+
+test("a snooze continues after reopening the app", async () => {
+  const settings = { interval: "30" };
+  const first = await launch(app, { time: "09:00", settings });
+  await first.advance(30 * 60000);
+  await first.press("ok");
+  const again = await launch(app, { time: "09:35", settings, store: first.store });
+  assert.equal(again.text("back-0"), "Break reminder snoozed");
+  assert.equal(again.text("back-1"), "Back at 09:40");
+  await again.advance(5 * 60000);
+  assert.equal(again.text("back-0"), "A small reset");
+});
+
+test("a schedule from an earlier day or another interval starts a new countdown", async () => {
+  const first = await launch(app, { time: "09:00", settings: { interval: "30" } });
+  const nextDay = await launch(app, { date: "2026-12-02", time: "09:05", settings: { interval: "30" }, store: first.store });
+  await nextDay.advance(1000);
+  assert.equal(nextDay.text("back-0"), "Quick routine");
+  assert.equal(nextDay.text("back-4"), "Next: 09:35");
+  const otherInterval = await launch(app, { time: "09:10", settings: { interval: "60" }, store: first.store });
+  assert.equal(otherInterval.text("back-4"), "Next: 10:10");
+});
+
+test("a reminder moved to the next workday starts a new countdown when the app is reopened later that day", async () => {
+  const settings = { interval: "30" };
+  const evening = await launch(app, { time: "17:10", settings });
+  const nextDay = await launch(app, { date: "2026-12-02", time: "11:00", settings, store: evening.store });
+  await nextDay.advance(1000);
+  assert.equal(nextDay.text("back-0"), "Quick routine");
+  assert.equal(nextDay.text("back-4"), "Next: 11:30");
+});
+
+test("a restored snooze ends no later than a new snooze would", async () => {
+  const fridaySnooze = { at: Date.parse("2026-12-07T08:00:00Z"), snoozed: true, interval: 30, day: "2026-12-04" };
+  const saturday = await launch(app, {
+    date: "2026-12-05",
+    time: "10:00",
+    settings: { interval: "30", weekends: true },
+    store: { schedule: JSON.stringify(fridaySnooze) },
+  });
+  assert.equal(saturday.text("back-0"), "Break reminder snoozed");
+  assert.equal(saturday.text("back-1"), "Back at 10:10");
+  await saturday.advance(10 * 60000);
+  assert.equal(saturday.text("back-0"), "A small reset");
+
+  const farAway = { at: 9e15, snoozed: true, interval: 30, day: "2026-12-01" };
+  const bar = await launch(app, { time: "09:00", settings: { interval: "30" }, store: { schedule: JSON.stringify(farAway) } });
+  assert.equal(bar.text("back-1"), "Back at 09:10");
+});
+
+test("an unreadable saved schedule starts a new countdown", async () => {
+  for (const schedule of ["{", "42", JSON.stringify({ at: "soon", snoozed: false, interval: 30 })]) {
+    const bar = await launch(app, { time: "09:00", settings: { interval: "30" }, store: { schedule } });
+    assert.equal(bar.text("back-4"), "Next: 09:30");
+    assert.deepEqual(bar.errors, []);
+  }
+});
+
+test("a reminder that fell due while the app was closed still waits for a running BUSY timer", async () => {
+  const settings = { interval: "30" };
+  const first = await launch(app, { time: "09:00", settings });
+  const again = await launch(app, {
+    time: "09:40",
+    settings,
+    store: first.store,
+    busySnapshot: { snapshot: { type: "SIMPLE", is_paused: false, time_left_ms: 60000 } },
+  });
+  await again.advance(1000);
+  assert.notEqual(again.text("back-0"), "A small reset");
+  again.busySnapshot = { snapshot: { type: "NOT_STARTED" } };
+  await again.advance(30000);
+  assert.equal(again.text("back-0"), "A small reset");
+});
+
 test("outside work hours stay quiet until the configured workday starts", async () => {
   const bar = await launch(app, {
     time: "08:00",
@@ -185,4 +276,65 @@ test("unchanged idle minutes do not redraw the displays", async () => {
   const draws = bar.draws;
   await bar.advance(10000);
   assert.equal(bar.draws, draws);
+});
+
+test("routine frames start every 125 ms while the display takes 50 ms to answer", async () => {
+  const bar = await launch(app, { drawMs: 50 });
+  await bar.press("start");
+  const from = bar.drawTimes.length;
+  await bar.advance(2000);
+  const times = bar.drawTimes.slice(from);
+  assert.ok(times.length >= 3, "frames drawn: " + times.length);
+  for (const at of times) assert.equal((at - times[0]) % 125, 0, "frame at +" + (at - times[0]) + " ms");
+});
+
+test("a routine sends the info part only when its second changes", async () => {
+  const bar = await launch(app);
+  await bar.press("start");
+  const before = bar.sent.length;
+  await bar.advance(3000);
+  const sent = bar.sent.slice(before);
+  const info = sent.filter((ids) => ids.includes("info")).length;
+  assert.ok(info >= 3 && info <= 4, "info sent " + info + " times");
+  assert.ok(sent.some((ids) => ids.includes("fig") && !ids.includes("info")), "no figure frame without the info part");
+});
+
+test("pausing a routine shows PAUSED in the same refresh", async () => {
+  const bar = await launch(app);
+  await bar.press("start");
+  await bar.advance(4000);
+  await bar.press("start");
+  const expected = createCanvas(72, 16);
+  text(expected, 18, 9, "PAUSED", "y");
+  for (let row = 9; row < 14; row++) assert.equal(bar.front[row].slice(18), expected.px.slice(row * 72 + 18, (row + 1) * 72).join(""));
+});
+
+test("a refused routine draw sends both front parts again", async () => {
+  const bar = await launch(app);
+  await bar.press("start");
+  await bar.advance(1000);
+  bar.drawStatus = 409;
+  await bar.advance(1000);
+  const before = bar.sent.length;
+  bar.drawStatus = 200;
+  await bar.advance(250);
+  assert.ok(bar.sent.length > before);
+  for (const id of ["fig", "info", "back-0"]) assert.ok(bar.sent[before].includes(id), id);
+});
+
+test("after another client clears the display, the next idle change sends the whole screen", async () => {
+  const bar = await launch(app);
+  bar.clearDisplay();
+  await bar.advance(60000);
+  assert.deepEqual(Object.keys(bar.frontParts).sort(), ["fig", "info"]);
+  assert.equal(bar.text("back-0"), "Quick routine");
+});
+
+test("the nudge glow sends the whole screen again", async () => {
+  const bar = await launch(app, { settings: { interval: "30" } });
+  await bar.advance(30 * 60000);
+  bar.clearDisplay();
+  await bar.advance(30000);
+  assert.deepEqual(Object.keys(bar.frontParts).sort(), ["fig", "info"]);
+  assert.equal(bar.text("back-0"), "A small reset");
 });
