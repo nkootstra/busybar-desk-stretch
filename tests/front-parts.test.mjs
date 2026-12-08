@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { INFO_X, drawFigurePart, drawFront, drawInfoPart, infoKey } from "../src/art.js";
-import { MOVES } from "../src/moves.js";
+import { createCanvas, toXpm } from "../src/canvas.js";
+import { drawEyeBreak, drawFigure } from "../src/figure.js";
+import { MOVES, moveById } from "../src/moves.js";
 
 const MODES = ["routine", "paused", "done", "nudge", "snoozed", "outside", "idle", "off"];
 
@@ -65,4 +67,30 @@ test("the info key changes exactly when the info pixels change", () => {
   }
   for (let now = 480000; now <= 660000; now += 15000) check(frontState("idle", 0, now), now);
   assert.ok(pixelsByKey.size > 40);
+});
+
+function freshFigure(state, now) {
+  const cv = createCanvas(16, 16);
+  if (state.mode === "routine" || state.mode === "paused") {
+    const move = moveById(state.moveId);
+    const elapsed = (state.mode === "paused" ? state.pausedAt : now) - state.stepStartedAt;
+    if (move.kind === "eyes") drawEyeBreak(cv, elapsed);
+    else drawFigure(cv, move, elapsed);
+  } else if (state.mode === "done") drawFigure(cv, moveById("reach"), now - state.stepStartedAt, true);
+  else if (state.mode === "nudge") drawFigure(cv, moveById("reach"), now - state.nudgeStartedAt);
+  else drawFigure(cv, moveById("neck"), now);
+  return toXpm(cv);
+}
+
+test("a cached figure part equals a fresh drawing in every mode", () => {
+  for (let pass = 0; pass < 2; pass++) {
+    for (const mode of MODES) {
+      for (let stepIndex = 0; stepIndex < MOVES.length; stepIndex++) {
+        for (let now = 0; now <= 4000; now += 125) {
+          const state = frontState(mode, stepIndex, now);
+          assert.equal(drawFigurePart(state, now), freshFigure(state, now), mode + " " + MOVES[stepIndex].id + " at " + now);
+        }
+      }
+    }
+  }
 });

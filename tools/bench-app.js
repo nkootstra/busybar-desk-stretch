@@ -1,5 +1,5 @@
 import manifest from "./appmeta/manifest.json";
-import { INFO_X, backElements, drawFigurePart, drawInfoPart, infoKey } from "./art.js";
+import { INFO_X, backElements, backInputs, drawFigurePart, drawInfoPart, figureKey, infoKey } from "./art.js";
 import { bitmap, draw } from "./bar.js";
 import { MOVES } from "./moves.js";
 
@@ -8,8 +8,10 @@ const FRAME_MS = 125;
 const FRAME_SAMPLES = 12;
 const totals = { frames: 0, frameMs: 0, renderMs: 0, sendMs: 0, maxFrameMs: 0, maxContext: "", errors: 0 };
 let shownFigure = "";
+let shownFigureKey = "";
 let shownInfo = "";
 let shownBack = "";
+let shownBackInputs = "";
 
 const scenarios = MOVES.map((move, index) => ({
   name: move.id,
@@ -65,23 +67,31 @@ function runScenario(scenarioIndex, frameIndex, scenarioStats) {
     stats: { breaks: 1, minutes: 1, streak: 0 },
   };
   const elements = [];
-  const figure = drawFigurePart(state, started);
-  if (figure !== shownFigure) {
-    shownFigure = figure;
-    elements.push(bitmap("fig", figure, 0, 0, "front"));
+  const figureId = figureKey(state, started);
+  if (figureId !== shownFigureKey) {
+    shownFigureKey = figureId;
+    const figure = drawFigurePart(state, started, figureId);
+    if (figure !== shownFigure) {
+      shownFigure = figure;
+      elements.push(bitmap("fig", figure, 0, 0, "front"));
+    }
   }
   const info = infoKey(state, started);
   if (info !== shownInfo) {
     shownInfo = info;
     elements.push(bitmap("info", drawInfoPart(state, started), INFO_X, 0, "front"));
   }
-  if (elements.length === 0) elements.push(bitmap("fig", figure, 0, 0, "front"));
-  const back = backElements(state, started);
-  const key = backKey(back);
-  if (key !== shownBack) {
-    shownBack = key;
-    elements.push(...back);
+  const inputs = backInputs(state);
+  if (inputs !== shownBackInputs) {
+    shownBackInputs = inputs;
+    const back = backElements(state, started);
+    const key = backKey(back);
+    if (key !== shownBack) {
+      shownBack = key;
+      elements.push(...back);
+    }
   }
+  if (elements.length === 0) elements.push(bitmap("fig", shownFigure, 0, 0, "front"));
   const renderMs = Date.now() - started;
 
   draw(APP, elements).then(

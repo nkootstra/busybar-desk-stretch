@@ -1,5 +1,5 @@
 import { PALETTE, createCanvas, disc, text, toXpm } from "./canvas.js";
-import { drawEyeBreak, drawFigure } from "./figure.js";
+import { drawEyeBreak, drawFigure, eyeBreakKey, poseKey } from "./figure.js";
 import { moveById, ROUTINES } from "./moves.js";
 
 const FRONT_W = 72;
@@ -10,6 +10,9 @@ export const INFO_X = 16;
 const frontCanvas = createCanvas(FRONT_W, FRONT_H);
 const figureCanvas = createCanvas(INFO_X, FRONT_H);
 const infoCanvas = createCanvas(FRONT_W - INFO_X, FRONT_H);
+const FIGURE_CACHE_SIZE = 64;
+let figureCache = new Map();
+let figureMove = "";
 const routineDotX = 34;
 const routineDotY = 14;
 const routineDotGap = 4;
@@ -19,17 +22,27 @@ function dots(cv, x, y, count, total, activeColor = "G", gap = 7, radius = 2) {
   for (let i = 0; i < total; i++) disc(cv, x + i * gap, y, radius, i < count ? activeColor : "K");
 }
 
-function figure(cv, state, now) {
-  const animationNow = state.mode === "paused" && state.pausedAt !== undefined ? state.pausedAt : now;
-  const move = state.mode === "done" ? moveById("reach") : moveById(state.moveId || "neck");
-  if (state.mode !== "done" && move.kind === "eyes") drawEyeBreak(cv, animationNow - state.stepStartedAt);
-  else drawFigure(cv, move, animationNow - state.stepStartedAt, state.mode === "done");
+/** The move, the time in it and the cheer flag that the figure part shows. */
+function figurePose(state, now) {
+  if (state.mode === "routine" || state.mode === "paused" || state.mode === "done") {
+    const animationNow = state.mode === "paused" && state.pausedAt !== undefined ? state.pausedAt : now;
+    const done = state.mode === "done";
+    return [done ? moveById("reach") : moveById(state.moveId || "neck"), animationNow - state.stepStartedAt, done];
+  }
+  if (state.mode === "nudge") return [moveById("reach"), now - state.nudgeStartedAt, false];
+  return [moveById("neck"), now, false];
 }
 
 function paintFigure(cv, state, now) {
-  if (state.mode === "routine" || state.mode === "paused" || state.mode === "done") figure(cv, state, now);
-  else if (state.mode === "nudge") drawFigure(cv, moveById("reach"), now - state.nudgeStartedAt);
-  else drawFigure(cv, moveById("neck"), now);
+  const [move, elapsed, cheer] = figurePose(state, now);
+  if (move.kind === "eyes") drawEyeBreak(cv, elapsed);
+  else drawFigure(cv, move, elapsed, cheer);
+}
+
+/** The move id, then the pose or the eye-break bird position: equal keys mean equal figure pixels. */
+export function figureKey(state, now) {
+  const [move, elapsed, cheer] = figurePose(state, now);
+  return move.id + ":" + (move.kind === "eyes" ? eyeBreakKey(elapsed) : poseKey(move, elapsed, cheer));
 }
 
 /** The info area as ["t", x, y, text, colour] and ["d", x, y, count, total, gap, radius] items, in front coordinates. */
@@ -64,11 +77,21 @@ function paintInfo(cv, items, dx) {
   }
 }
 
-/** The 16 by 16 figure at the left of the front display. */
-export function drawFigurePart(state, now) {
-  figureCanvas.px.fill(".");
-  paintFigure(figureCanvas, state, now);
-  return toXpm(figureCanvas);
+/** The 16 by 16 figure at the left of the front display; kept in RAM for the current move. */
+export function drawFigurePart(state, now, key = figureKey(state, now)) {
+  const move = key.slice(0, key.indexOf(":"));
+  if (move !== figureMove || figureCache.size >= FIGURE_CACHE_SIZE) {
+    figureCache = new Map();
+    figureMove = move;
+  }
+  let xpm = figureCache.get(key);
+  if (xpm === undefined) {
+    figureCanvas.px.fill(".");
+    paintFigure(figureCanvas, state, now);
+    xpm = toXpm(figureCanvas);
+    figureCache.set(key, xpm);
+  }
+  return xpm;
 }
 
 /** Equal keys mean that `drawInfoPart` draws the same pixels. */
