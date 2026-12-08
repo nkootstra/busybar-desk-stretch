@@ -1,60 +1,16 @@
-import { PALETTE, createCanvas, disc, sprite, text, textSprite, textWidth, toXpm } from "./canvas.js";
+import { PALETTE, createCanvas, disc, text, toXpm } from "./canvas.js";
 import { drawEyeBreak, drawFigure } from "./figure.js";
-import { MOVES, moveById, ROUTINES } from "./moves.js";
+import { moveById, ROUTINES } from "./moves.js";
 
 const FRONT_W = 72;
 const FRONT_H = 16;
 const INK = "w";
 const DIM = "s";
 const frontCanvas = createCanvas(FRONT_W, FRONT_H);
-const moveLabelSprites = new Map(MOVES.map((move) => [
-  move.label,
-  {
-    [INK]: textSprite(move.label, INK),
-    K: textSprite(move.label, "K"),
-  },
-]));
-const maxMoveDuration = Math.max(...MOVES.map((move) => move.duration));
-const countdownSprites = Array.from({ length: maxMoveDuration + 1 }, (_, seconds) =>
-  textSprite("0:" + String(seconds).padStart(2, "0"), "y")
-);
-const outsidePrefix = "SEE YOU ";
-const statusSprites = {
-  outside: textSprite("OFF HOURS", DIM),
-  outsidePrefix: textSprite(outsidePrefix, INK),
-  paused: textSprite("PAUSED", "y"),
-  nudge: textSprite("STRETCH?", "y"),
-  nudgePrompt: textSprite("START: 1 MIN", INK),
-  snoozed: textSprite("SNOOZED", DIM),
-  snoozedDuration: textSprite("10 MIN", INK),
-};
-const idleCountdownSprites = Object.create(null);
-for (const minutes of [30, 45, 60, 90]) {
-  idleCountdownSprites[minutes] = textSprite("NEXT IN " + minutes + "M", INK);
-}
-const todayDotSprites = Array.from({ length: 7 }, (_, count) => {
-  const cv = createCanvas(40, 5);
-  dots(cv, 2, 2, count, 6);
-  return Array.from({ length: 5 }, (_, row) =>
-    cv.px.slice(row * cv.w, (row + 1) * cv.w).join("").replace(/\./g, " ")
-  );
-});
 const routineDotX = 34;
 const routineDotY = 14;
 const routineDotGap = 4;
 const routineDotRadius = 1;
-const routineDotSprites = new Map([4, 9].map((total) => {
-  const w = (total - 1) * routineDotGap + routineDotRadius * 2 + 1;
-  const h = routineDotRadius * 2 + 1;
-  const patterns = Array.from({ length: total + 1 }, (_, count) => {
-    const cv = createCanvas(w, h);
-    dots(cv, routineDotRadius, routineDotRadius, count, total, "G", routineDotGap, routineDotRadius);
-    return Array.from({ length: h }, (_, row) =>
-      cv.px.slice(row * cv.w, (row + 1) * cv.w).join("").replace(/\./g, " ")
-    );
-  });
-  return [total, patterns];
-}));
 
 function dots(cv, x, y, count, total, activeColor = "G", gap = 7, radius = 2) {
   for (let i = 0; i < total; i++) disc(cv, x + i * gap, y, radius, i < count ? activeColor : "K");
@@ -77,37 +33,29 @@ export function drawFront(state, now) {
       text(cv, 18, 9, "STREAK " + state.stats.streak + "D", DIM);
     } else {
       const move = moveById(state.moveId);
-      const labelColor = state.mode === "paused" ? "K" : INK;
-      sprite(cv, 18, 1, moveLabelSprites.get(move.label)[labelColor]);
       if (state.mode === "paused") {
-        sprite(cv, 18, 9, statusSprites.paused);
+        text(cv, 18, 1, move.label, "K");
+        text(cv, 18, 9, "PAUSED", "y");
       } else {
+        text(cv, 18, 1, move.label, INK);
         const elapsed = Math.max(0, now - state.stepStartedAt);
         const left = Math.max(0, Math.ceil((move.duration * 1000 - elapsed) / 1000));
-        const countdown = countdownSprites[left];
-        if (countdown) sprite(cv, 18, 9, countdown);
-        else text(cv, 18, 9, "0:" + String(left).padStart(2, "0"), "y");
-        const count = state.stepIndex + 1;
-        const total = state.totalSteps;
-        const patterns = routineDotSprites.get(total);
-        const pattern = patterns && patterns[count];
-        if (pattern) sprite(cv, routineDotX - routineDotRadius, routineDotY - routineDotRadius, pattern);
-        else dots(cv, routineDotX, routineDotY, count, total, "G", routineDotGap, routineDotRadius);
+        text(cv, 18, 9, "0:" + String(left).padStart(2, "0"), "y");
+        dots(cv, routineDotX, routineDotY, state.stepIndex + 1, state.totalSteps, "G", routineDotGap, routineDotRadius);
       }
     }
   } else if (state.mode === "nudge") {
     drawFigure(cv, moveById("reach"), now - state.nudgeStartedAt);
-    sprite(cv, 18, 1, statusSprites.nudge);
-    sprite(cv, 18, 9, statusSprites.nudgePrompt);
+    text(cv, 18, 1, "STRETCH?", "y");
+    text(cv, 18, 9, "START: 1 MIN", INK);
   } else if (state.mode === "snoozed") {
     drawFigure(cv, moveById("neck"), now);
-    sprite(cv, 18, 1, statusSprites.snoozed);
-    sprite(cv, 18, 9, statusSprites.snoozedDuration);
+    text(cv, 18, 1, "SNOOZED", DIM);
+    text(cv, 18, 9, "10 MIN", INK);
   } else if (state.mode === "outside") {
     drawFigure(cv, moveById("neck"), now);
-    sprite(cv, 18, 1, statusSprites.outside);
-    sprite(cv, 18, 9, statusSprites.outsidePrefix);
-    text(cv, 19 + textWidth(outsidePrefix), 9, String(state.workStart), INK);
+    text(cv, 18, 1, "OFF HOURS", DIM);
+    text(cv, 18, 9, "SEE YOU " + state.workStart, INK);
   } else {
     drawFigure(cv, moveById("neck"), now);
     if (!state.nextBreakAt) {
@@ -115,15 +63,8 @@ export function drawFront(state, now) {
       text(cv, 18, 9, state.stats.breaks + " TODAY", INK);
     } else {
       const minutes = Math.max(0, Math.ceil((state.nextBreakAt - now) / 60000));
-      const countdown = idleCountdownSprites[minutes];
-      if (countdown) sprite(cv, 18, 1, countdown);
-      else text(cv, 18, 1, "NEXT IN " + minutes + "M", INK);
-      const breaks = state.stats.breaks;
-      const dotPattern = Number.isInteger(breaks) && breaks >= 0 && breaks < todayDotSprites.length
-        ? todayDotSprites[breaks]
-        : null;
-      if (dotPattern) sprite(cv, 18, 10, dotPattern);
-      else dots(cv, 20, 12, breaks, 6);
+      text(cv, 18, 1, "NEXT IN " + minutes + "M", INK);
+      dots(cv, 20, 12, state.stats.breaks, 6);
     }
   }
   return toXpm(cv);

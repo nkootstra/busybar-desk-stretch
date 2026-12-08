@@ -69,7 +69,7 @@ test("sampled front frames remain pixel-identical to the approved baseline", () 
   assert.equal(Object.keys(expected).length, MOVES.length * 4 + states.length);
 });
 
-test("cached countdown sprites match the font for every second and its fallback", () => {
+test("the countdown matches direct text for every second", () => {
   for (let seconds = 0; seconds <= 30; seconds++) assertCountdownPixels(seconds);
 
   const march = MOVES.find((move) => move.id === "march");
@@ -112,7 +112,7 @@ function assertFrontDots(xpm, x, y, count, total, gap, radius) {
   }
 }
 
-test("cached idle countdown sprites match direct text for every configured interval", () => {
+test("the idle countdown matches direct text for every configured interval", () => {
   for (const minutes of [30, 45, 60, 90]) {
     const state = {
       ...common,
@@ -121,6 +121,21 @@ test("cached idle countdown sprites match direct text for every configured inter
       nextBreakAt: minutes * 60000,
     };
     assertFrontText(drawFront(state, 0), 18, 1, "NEXT IN " + minutes + "M", "w", 50);
+  }
+});
+
+test("the paused label matches direct text for every move", () => {
+  for (const [stepIndex, move] of MOVES.entries()) {
+    const xpm = drawFront({ ...common, mode: "paused", moveId: move.id, stepIndex, pausedAt: 750 }, 2000);
+    assertFrontText(xpm, 18, 1, move.label, "K", 54);
+    assertFrontText(xpm, 18, 9, "PAUSED", "y", 54);
+  }
+});
+
+test("today's dots match direct dot drawing for every break count", () => {
+  for (let breaks = 0; breaks <= 7; breaks++) {
+    const xpm = drawFront({ ...common, mode: "idle", moveId: "neck", stats: { ...common.stats, breaks } }, 0);
+    assertFrontDots(xpm, 20, 12, breaks, 6, 7, 2);
   }
 });
 
@@ -138,7 +153,16 @@ test("done-screen counts match direct text for any count", () => {
   }
 });
 
-test("dot-sprite fallbacks match direct dot drawing", () => {
+test("the routine dots match direct dot drawing for every step of 4 and 9 step routines", () => {
+  for (const total of [4, 9]) {
+    for (let count = 1; count <= total; count++) {
+      const routine = { ...common, mode: "routine", moveId: "neck", stepIndex: count - 1, totalSteps: total };
+      assertFrontDots(drawFront(routine, 1000), 34, 14, count, total, 4, 1);
+    }
+  }
+});
+
+test("dots match direct drawing for counts outside the usual range", () => {
   const routine = {
     ...common,
     mode: "routine",
