@@ -131,6 +131,11 @@ test("a reminder further away than the interval shows its clock time and a far w
   assertFrontText(drawFront({ ...state, nextBreakDay: "MON" }, 0), 18, 1, "MON 10:00", "w", 54);
 });
 
+test("off hours show a far work start as its weekday and time", () => {
+  const xpm = drawFront({ ...common, mode: "outside", moveId: "neck", workStart: "10:00", workStartDay: "MON" }, 0);
+  assertFrontText(xpm, 18, 9, "MON 10:00", "w", 54);
+});
+
 test("the paused label matches direct text for every move", () => {
   for (const [stepIndex, move] of MOVES.entries()) {
     const xpm = drawFront({ ...common, mode: "paused", moveId: move.id, stepIndex, pausedAt: 750 }, 2000);

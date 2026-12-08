@@ -280,11 +280,13 @@ function backState(now) {
     pausedAt,
     stats,
     workStart: currentWorkStart,
+    workStartDay: mode === "outside" ? laterWeekday(localNow(now), nextWorkStart(localNow(now), settings)) : "",
     interval: intervalMinutes(settings),
     nextBreakAt: nextBreak,
     nextBreakText,
     nextBreakDay: nextLocal ? laterWeekday(localNow(now), nextLocal.getTime()) : "",
     nextSnoozeText,
+    nextSnoozeDay: snoozeLocal ? laterWeekday(localNow(now), snoozeLocal.getTime()) : "",
     now,
   };
 }
