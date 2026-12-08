@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   intervalMinutes,
+  laterWeekday,
   localDate,
   nextAllowedTime,
   nextBreakAt,
@@ -97,4 +98,12 @@ test("daily totals roll over and streak advances only on qualifying consecutive 
   assert.equal(stats.streak, 1);
   for (let i = 0; i < 4; i++) stats = updateStats(stats, "2026-12-01", 1, 5);
   assert.equal(stats.streak, 2);
+});
+
+test("a time two or more days ahead gets its weekday, a nearer one none", () => {
+  const at = (day, hour, minute = 0) => Date.UTC(2026, 11, day, hour, minute);
+  assert.equal(laterWeekday(at(4, 17), at(7, 9)), "MON");
+  assert.equal(laterWeekday(at(5, 23, 59), at(7, 0)), "MON");
+  assert.equal(laterWeekday(at(3, 17), at(4, 9)), "");
+  assert.equal(laterWeekday(at(4, 10), at(4, 10, 45)), "");
 });

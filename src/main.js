@@ -1,10 +1,11 @@
 import manifest from "./appmeta/manifest.json";
-import { backElements, drawFront } from "./art.js";
+import { INFO_X, backElements, backInputs, drawFigurePart, drawInfoPart, figureKey, infoKey } from "./art.js";
 import { bitmap, draw, loadBusySnapshot, loadSettings, loadTime, playSound } from "./bar.js";
 import { moveById } from "./moves.js";
 import {
   formatClock,
   intervalMinutes,
+  laterWeekday,
   localDate,
   nextBreakAt as calculateNextBreakAt,
   nextWorkStart,
@@ -24,6 +25,7 @@ const BUSY_POLL_MS = 30000;
 const TIME_REFRESH_MS = 30 * 60000;
 const DONE_MS = 5000;
 const STORE_KEY = "stats";
+const SCHEDULE_KEY = "schedule";
 const NUDGE_SOUND = "shared/sounds/calendar_event_starts.snd";
 const STEP_SOUND = "shared/sounds/volume_change.snd";
 const DONE_SOUND = "shared/sounds/calendar_reminder_ends.snd";
@@ -36,6 +38,7 @@ let settings = {
   weekends: false,
   sound: true,
   glow: true,
+  streak: true,
 };
 let offset = 0;
 let offsetAt = 0;
@@ -60,8 +63,13 @@ let stopped = false;
 let timer = 0;
 let sending = false;
 let tickRequested = false;
-let shownFront = null;
+let shownFigure = null;
+let shownFigureKey = "";
+let shownInfo = "";
 let shownBack = "";
+let shownBackInputs = "";
+let shownInfoBitmap = "";
+let shownBackElements = null;
 let unbind = null;
 let currentWorkStart = "09:00";
 
@@ -69,19 +77,19 @@ function report(error) {
   console.error(APP + ": " + (error && error.message ? error.message : String(error)));
 }
 
-function readStore() {
+function readStore(key = STORE_KEY) {
   try {
     if (typeof localStorage === "undefined") return null;
-    const stored = localStorage.getItem(STORE_KEY);
+    const stored = localStorage.getItem(key);
     return stored ? JSON.parse(stored) : null;
   } catch (error) {
     return null;
   }
 }
 
-function writeStore(value) {
+function writeStore(value, key = STORE_KEY) {
   try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(STORE_KEY, JSON.stringify(value));
+    if (typeof localStorage !== "undefined") localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {}
 }
 
@@ -127,6 +135,27 @@ function nextAllowedSnooze(now) {
   return calculateSnoozeUntil(localNow(now), settings) - offset * 60000;
 }
 
+function saveSchedule() {
+  const snoozed = mode === "snoozed";
+  const at = snoozed ? nextSnooze : nextBreak;
+  if (at !== null) writeStore({ at, snoozed, interval: intervalMinutes(settings), day: dateText() }, SCHEDULE_KEY);
+}
+
+function restoreSchedule(now) {
+  const saved = readStore(SCHEDULE_KEY);
+  const interval = intervalMinutes(settings);
+  if (!interval || !saved || !Number.isFinite(saved.at) || saved.interval !== interval) return false;
+  if (saved.at <= now && saved.day !== dateText(now)) return false;
+  if (saved.snoozed === true && saved.at > now) {
+    mode = "snoozed";
+    nextSnooze = Math.min(saved.at, nextAllowedSnooze(now));
+    nextBreak = null;
+    return true;
+  }
+  nextBreak = Math.min(saved.at, nextBreakAt(now, interval));
+  return true;
+}
+
 function setRoutine(id) {
   routineId = id in ROUTINES ? id : "quick";
 }
@@ -162,6 +191,7 @@ function finishRoutine(now) {
   doneUntil = now + DONE_MS;
   nextBreak = nextBreakAt(now, intervalMinutes(settings));
   nextSnooze = null;
+  saveSchedule();
   lastNudgeLightAt = 0;
   if (settings.sound) playSound(APP, DONE_SOUND).catch(report);
 }
@@ -186,6 +216,7 @@ function cancelRoutine(now) {
   routineActiveMs = 0;
   nextBreak = nextBreakAt(now, intervalMinutes(settings));
   nextSnooze = null;
+  saveSchedule();
 }
 
 function enterNudge(now) {
@@ -273,10 +304,15 @@ function backState(now) {
     stepStartedAt,
     pausedAt,
     stats,
+    showStreak: settings.streak,
     workStart: currentWorkStart,
+    workStartDay: mode === "outside" ? laterWeekday(localNow(now), nextWorkStart(localNow(now), settings)) : "",
+    interval: intervalMinutes(settings),
     nextBreakAt: nextBreak,
     nextBreakText,
+    nextBreakDay: nextLocal ? laterWeekday(localNow(now), nextLocal.getTime()) : "",
     nextSnoozeText,
+    nextSnoozeDay: snoozeLocal ? laterWeekday(localNow(now), snoozeLocal.getTime()) : "",
     now,
   };
 }
@@ -287,17 +323,34 @@ function backKey(elements) {
 
 function makeFrame(now) {
   const state = backState(now);
-  const elements = [];
-  const xpm = drawFront(state, now);
-  if (xpm !== shownFront) {
-    shownFront = xpm;
-    elements.push(bitmap("front", xpm, 0, 0, "front"));
+  let figureChanged = false;
+  let infoChanged = false;
+  let backChanged = false;
+  const figureId = figureKey(state, now);
+  if (figureId !== shownFigureKey) {
+    shownFigureKey = figureId;
+    const figure = drawFigurePart(state, now, figureId);
+    if (figure !== shownFigure) {
+      shownFigure = figure;
+      figureChanged = true;
+    }
   }
-  const back = backElements(state, now);
-  const key = backKey(back);
-  if (key !== shownBack) {
-    shownBack = key;
-    for (const element of back) elements.push(element);
+  const info = infoKey(state, now);
+  if (info !== shownInfo) {
+    shownInfo = info;
+    shownInfoBitmap = drawInfoPart(state, now);
+    infoChanged = true;
+  }
+  const inputs = backInputs(state);
+  if (inputs !== shownBackInputs) {
+    shownBackInputs = inputs;
+    const back = backElements(state, now);
+    const key = backKey(back);
+    if (key !== shownBack) {
+      shownBack = key;
+      shownBackElements = back;
+      backChanged = true;
+    }
   }
   let light = null;
   if (mode === "nudge" && settings.glow && (!lastNudgeLightAt || now - lastNudgeLightAt >= BUSY_POLL_MS)) {
@@ -307,19 +360,23 @@ function makeFrame(now) {
     light = "#FFC830FF";
     lastNudgeLightAt = now;
   }
-  if (light && elements.length === 0 && shownFront) {
-    elements.push(bitmap("front", shownFront, 0, 0, "front"));
-  }
+  // Another client can draw over and clear these elements, so a quiet-screen change sends them all.
+  const quiet = mode !== "routine" && mode !== "nudge";
+  const whole = light !== null || (quiet && (figureChanged || infoChanged || backChanged));
+  const elements = [];
+  if (shownFigure && (figureChanged || whole)) elements.push(bitmap("fig", shownFigure, 0, 0, "front"));
+  if (shownInfoBitmap && (infoChanged || whole)) elements.push(bitmap("info", shownInfoBitmap, INFO_X, 0, "front"));
+  if (shownBackElements && (backChanged || whole)) for (const element of shownBackElements) elements.push(element);
   return { elements, light };
 }
 
 function sendFrame(elements, light) {
   return draw(APP, elements, light).then(
     (accepted) => {
-      if (!accepted) shownFront = shownBack = "";
+      if (!accepted) shownFigure = shownFigureKey = shownInfo = shownBack = shownBackInputs = "";
     },
     (error) => {
-      shownFront = shownBack = "";
+      shownFigure = shownFigureKey = shownInfo = shownBack = shownBackInputs = "";
       report(error);
     },
   );
@@ -333,8 +390,8 @@ function updateTimeOffset(now) {
   }).catch(report);
 }
 
-function wakeDelay(now) {
-  if (mode === "routine" || mode === "nudge") return FRAME_MS;
+function wakeDelay(now, started) {
+  if (mode === "routine" || mode === "nudge") return Math.max(1, started + FRAME_MS - now);
   if (mode === "done") return Math.max(1, Math.min(IDLE_REFRESH_MS, doneUntil - now));
   let target = now + IDLE_REFRESH_MS;
   if (mode === "snoozed" && nextSnooze !== null) target = Math.min(target, nextSnooze);
@@ -379,7 +436,7 @@ function tick() {
   }
   const schedule = () => {
     if (stopped) return;
-    timer = setTimeout(tick, wakeDelay(Date.now()));
+    timer = setTimeout(tick, wakeDelay(Date.now(), started));
   };
   if (pending) pending.then(() => {
     if (tickRequested) {
@@ -440,6 +497,7 @@ function onInput(event) {
       mode = "snoozed";
       nextSnooze = nextAllowedSnooze(now);
       nextBreak = null;
+      saveSchedule();
     } else if (mode === "routine") {
       advanceRoutine(now, false, 1);
     }
@@ -476,6 +534,7 @@ function normalizeSettings(values) {
   next.weekends = next.weekends === true;
   next.sound = next.sound !== false;
   next.glow = next.glow !== false;
+  next.streak = next.streak !== false;
   return next;
 }
 
@@ -491,9 +550,12 @@ function main() {
     offsetAt = Date.now();
     stats = statsForToday();
     const now = Date.now();
-    nextBreak = nextBreakAt(now, intervalMinutes(settings));
     mode = withinWorkHours(localDate(localNow(now)), settings) ? "idle" : "outside";
     nextSnooze = null;
+    if (!restoreSchedule(now)) {
+      nextBreak = nextBreakAt(now, intervalMinutes(settings));
+      saveSchedule();
+    }
     currentWorkStart = mode === "outside" ? formatClock(parseClock(settings.work_start, 9 * 60)) : workStartText();
     tick();
   }).catch(report);
