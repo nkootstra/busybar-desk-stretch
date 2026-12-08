@@ -106,6 +106,12 @@ export async function launch(code, options = {}) {
     get alive() {
       return bar.handler !== null || timers.size > 0;
     },
+    /** Another client drew on the display and cleared it: the app's elements are gone. */
+    clearDisplay() {
+      bar.front = null;
+      bar.frontParts = {};
+      bar.back = {};
+    },
     /** A line of text on the back display. */
     text(id) {
       return bar.back[id] ? bar.back[id].text : null;
