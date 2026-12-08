@@ -52,7 +52,9 @@ function fillPose(move, elapsed, pose) {
   const frames = move.frames;
   if (!frames || frames.length === 0) return false;
   if (!Number.isFinite(elapsed) || elapsed < 0) elapsed = 0;
-  const phase = Math.floor(((elapsed % LOOP_MS) * UNIT) / LOOP_MS);
+  const loops = Math.max(1, Math.ceil(frames[frames.length - 1].at));
+  const cycle = loops * UNIT;
+  const phase = Math.floor(((elapsed % (loops * LOOP_MS)) * UNIT) / LOOP_MS);
   let fromIndex = frames.length - 1;
   for (let i = 0; i < frames.length; i++) {
     if (Math.floor(frames[i].at * UNIT) <= phase) fromIndex = i;
@@ -61,9 +63,9 @@ function fillPose(move, elapsed, pose) {
   const from = frames[fromIndex];
   const to = frames[(fromIndex + 1) % frames.length];
   const start = Math.floor(from.at * UNIT);
-  const end = Math.floor(to.at * UNIT) + (to.at <= from.at ? UNIT : 0);
+  const end = Math.floor(to.at * UNIT) + (to.at <= from.at ? cycle : 0);
   const span = end - start;
-  const shiftedPhase = phase < start ? phase + UNIT : phase;
+  const shiftedPhase = phase < start ? phase + cycle : phase;
   const progress = span ? Math.floor((((shiftedPhase - start) * UNIT) / span)) : 0;
   const amount = ease(Math.min(UNIT, progress));
   for (let i = 0; i < POINTS.length; i++) {

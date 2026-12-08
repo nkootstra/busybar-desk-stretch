@@ -186,3 +186,13 @@ test("unchanged idle minutes do not redraw the displays", async () => {
   await bar.advance(10000);
   assert.equal(bar.draws, draws);
 });
+
+test("routine frames start every 125 ms while the display takes 50 ms to answer", async () => {
+  const bar = await launch(app, { drawMs: 50 });
+  await bar.press("start");
+  const from = bar.drawTimes.length;
+  await bar.advance(2000);
+  const times = bar.drawTimes.slice(from);
+  assert.ok(times.length >= 3, "frames drawn: " + times.length);
+  for (const at of times) assert.equal((at - times[0]) % 125, 0, "frame at +" + (at - times[0]) + " ms");
+});

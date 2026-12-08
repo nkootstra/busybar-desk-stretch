@@ -124,17 +124,17 @@ test("cached idle countdown sprites match direct text for every configured inter
   }
 });
 
-test("done-screen count fallbacks match direct text outside the cached range", () => {
-  for (const breaks of [100, 1.5]) {
+test("done-screen counts match direct text for any count", () => {
+  for (const count of [0, 7, 99, 100, 1.5]) {
     const state = {
       ...common,
       mode: "done",
       moveId: "eyes",
-      stats: { ...common.stats, breaks },
+      stats: { ...common.stats, breaks: count, streak: count },
     };
     const xpm = drawFront(state, 1000);
-    assertFrontText(xpm, 18, 1, "NICE! " + breaks + " TODAY", "G", 54);
-    assertFrontText(xpm, 18, 9, "STREAK 1D", "s", 40);
+    assertFrontText(xpm, 18, 1, "NICE! " + count + " TODAY", "G", 54);
+    assertFrontText(xpm, 18, 9, "STREAK " + count + "D", "s", 54);
   }
 });
 
