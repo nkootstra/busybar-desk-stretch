@@ -333,8 +333,8 @@ function updateTimeOffset(now) {
   }).catch(report);
 }
 
-function wakeDelay(now) {
-  if (mode === "routine" || mode === "nudge") return FRAME_MS;
+function wakeDelay(now, started) {
+  if (mode === "routine" || mode === "nudge") return Math.max(1, started + FRAME_MS - now);
   if (mode === "done") return Math.max(1, Math.min(IDLE_REFRESH_MS, doneUntil - now));
   let target = now + IDLE_REFRESH_MS;
   if (mode === "snoozed" && nextSnooze !== null) target = Math.min(target, nextSnooze);
@@ -379,7 +379,7 @@ function tick() {
   }
   const schedule = () => {
     if (stopped) return;
-    timer = setTimeout(tick, wakeDelay(Date.now()));
+    timer = setTimeout(tick, wakeDelay(Date.now(), started));
   };
   if (pending) pending.then(() => {
     if (tickRequested) {
