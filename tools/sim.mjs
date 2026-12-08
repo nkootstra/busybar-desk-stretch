@@ -37,6 +37,21 @@ export function xpmRows(data) {
   return lines.slice(2 + colors, 2 + colors + height);
 }
 
+/** The 72 by 16 front display with each bitmap drawn at its x, y; uncovered pixels stay ".". */
+export function composeFront(parts) {
+  const rows = Array.from({ length: 16 }, () => Array(72).fill("."));
+  for (const part of Object.values(parts)) {
+    xpmRows(part.data).forEach((row, j) => {
+      for (let i = 0; i < row.length; i++) {
+        const x = part.x + i;
+        const y = part.y + j;
+        if (x >= 0 && x < 72 && y >= 0 && y < 16) rows[y][x] = row[i];
+      }
+    });
+  }
+  return rows.map((row) => row.join(""));
+}
+
 /**
  * Starts `code` on a pretend bar.
  * @param {string} code - the app as one script, from `builtApp()`.
@@ -47,6 +62,7 @@ export function xpmRows(data) {
  * @param {object} [options.settings] - values of the app's settings.
  * @param {object} [options.store] - what localStorage holds at launch.
  * @param {number} [options.drawStatus] - HTTP status the display answers with.
+ * @param {number} [options.drawMs] - how long the display takes to answer a draw.
  */
 export async function launch(code, options = {}) {
   const {
@@ -56,6 +72,7 @@ export async function launch(code, options = {}) {
     settings = {},
     store = {},
     drawStatus = 200,
+    drawMs = 0,
     busySnapshot = { snapshot: { type: "NOT_STARTED", is_paused: false } },
   } = options;
   let now = Date.parse(date + "T" + time + ":00Z") - offsetMin * 60000;
@@ -63,8 +80,10 @@ export async function launch(code, options = {}) {
   const timers = new Map();
 
   const bar = {
-    /** The front display's bitmap as rows of palette characters, or null. */
+    /** The front display's bitmaps side by side, as rows of palette characters, or null. */
     front: null,
+    /** The front display's bitmaps by id. */
+    frontParts: {},
     /** The back display's elements by id. */
     back: {},
     sounds: [],
@@ -72,6 +91,10 @@ export async function launch(code, options = {}) {
     errors: [],
     /** How many draw requests reached the display. */
     draws: 0,
+    /** The bar's time at each draw request that reached the display. */
+    drawTimes: [],
+    /** The element ids of each draw request that reached the display. */
+    sent: [],
     /** Writes to localStorage since launch. */
     writes: 0,
     store: { ...store },
@@ -82,6 +105,12 @@ export async function launch(code, options = {}) {
     /** Whether anything still keeps the app alive. */
     get alive() {
       return bar.handler !== null || timers.size > 0;
+    },
+    /** Another client drew on the display and cleared it: the app's elements are gone. */
+    clearDisplay() {
+      bar.front = null;
+      bar.frontParts = {};
+      bar.back = {};
     },
     /** A line of text on the back display. */
     text(id) {
@@ -151,13 +180,22 @@ export async function launch(code, options = {}) {
       if (bar.drawStatus !== 200) return reply(bar.drawStatus, null);
       const body = JSON.parse(init.body);
       if (!body.elements || body.elements.length === 0) return reply(400, null);
+      if (body.elements.some((el) => el.type === "text" && !/^[\x20-\x7E]+$/.test(el.text))) return reply(400, null);
       bar.draws++;
+      bar.drawTimes.push(now);
+      bar.sent.push(body.elements.map((el) => el.id));
+      let front = false;
       for (const el of body.elements) {
         if (el.display === "back") bar.back[el.id] = el;
-        else if (el.id === "front") bar.front = xpmRows(el.data);
+        else {
+          bar.frontParts[el.id] = el;
+          front = true;
+        }
       }
+      if (front) bar.front = composeFront(bar.frontParts);
       if (body.led_notification_color) bar.lights.push(body.led_notification_color);
-      return reply(200, null);
+      if (!drawMs) return reply(200, null);
+      return new Promise((answer) => timers.set(nextTimer++, { at: now + drawMs, run: () => answer(reply(200, null)) }));
     }
     return reply(404, null);
   };

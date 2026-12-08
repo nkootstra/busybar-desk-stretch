@@ -69,7 +69,7 @@ test("sampled front frames remain pixel-identical to the approved baseline", () 
   assert.equal(Object.keys(expected).length, MOVES.length * 4 + states.length);
 });
 
-test("cached countdown sprites match the font for every second and its fallback", () => {
+test("the countdown matches direct text for every second", () => {
   for (let seconds = 0; seconds <= 30; seconds++) assertCountdownPixels(seconds);
 
   const march = MOVES.find((move) => move.id === "march");
@@ -112,7 +112,7 @@ function assertFrontDots(xpm, x, y, count, total, gap, radius) {
   }
 }
 
-test("cached idle countdown sprites match direct text for every configured interval", () => {
+test("the idle countdown matches direct text for every configured interval", () => {
   for (const minutes of [30, 45, 60, 90]) {
     const state = {
       ...common,
@@ -124,21 +124,52 @@ test("cached idle countdown sprites match direct text for every configured inter
   }
 });
 
-test("done-screen count fallbacks match direct text outside the cached range", () => {
-  for (const breaks of [100, 1.5]) {
+test("the paused label matches direct text for every move", () => {
+  for (const [stepIndex, move] of MOVES.entries()) {
+    const xpm = drawFront({ ...common, mode: "paused", moveId: move.id, stepIndex, pausedAt: 750 }, 2000);
+    assertFrontText(xpm, 18, 1, move.label, "K", 54);
+    assertFrontText(xpm, 18, 9, "PAUSED", "y", 54);
+  }
+});
+
+test("today's dots match direct dot drawing for every break count", () => {
+  for (let breaks = 0; breaks <= 7; breaks++) {
+    const xpm = drawFront({ ...common, mode: "idle", moveId: "neck", stats: { ...common.stats, breaks } }, 0);
+    assertFrontDots(xpm, 20, 12, breaks, 6, 7, 2);
+  }
+});
+
+test("done-screen counts match direct text for any count", () => {
+  for (const count of [0, 7, 99, 100, 1.5]) {
     const state = {
       ...common,
       mode: "done",
       moveId: "eyes",
-      stats: { ...common.stats, breaks },
+      stats: { ...common.stats, breaks: count, streak: count },
     };
     const xpm = drawFront(state, 1000);
-    assertFrontText(xpm, 18, 1, "NICE! " + breaks + " TODAY", "G", 54);
-    assertFrontText(xpm, 18, 9, "STREAK 1D", "s", 40);
+    assertFrontText(xpm, 18, 1, "NICE! " + count + " TODAY", "G", 54);
+    assertFrontText(xpm, 18, 9, "STREAK " + count + "D", "s", 54);
   }
 });
 
-test("dot-sprite fallbacks match direct dot drawing", () => {
+test("a hidden streak leaves the second line of the done screen empty", () => {
+  const xpm = drawFront({ ...common, mode: "done", moveId: "eyes", showStreak: false }, 1000);
+  assertFrontText(xpm, 18, 1, "NICE! 1 TODAY", "G", 54);
+  const rows = xpmRows(xpm);
+  for (let row = 9; row < 14; row++) assert.equal(rows[row].slice(18), ".".repeat(54));
+});
+
+test("the routine dots match direct dot drawing for every step of 4 and 9 step routines", () => {
+  for (const total of [4, 9]) {
+    for (let count = 1; count <= total; count++) {
+      const routine = { ...common, mode: "routine", moveId: "neck", stepIndex: count - 1, totalSteps: total };
+      assertFrontDots(drawFront(routine, 1000), 34, 14, count, total, 4, 1);
+    }
+  }
+});
+
+test("dots match direct drawing for counts outside the usual range", () => {
   const routine = {
     ...common,
     mode: "routine",
@@ -170,4 +201,19 @@ test("a backward clock jump keeps the current move at its first frame and full c
     drawFront(state, 0),
     drawFront({ ...state, stepStartedAt: 0 }, 0),
   );
+});
+
+const MODES = ["routine", "paused", "done", "nudge", "snoozed", "outside", "idle", "off"];
+
+test("no front state draws in columns 16 and 17", () => {
+  for (const mode of MODES) {
+    for (const [stepIndex, move] of MOVES.entries()) {
+      for (let now = 0; now <= 8000; now += 25) {
+        const state = { ...common, mode: mode === "off" ? "idle" : mode, moveId: move.id, stepIndex, pausedAt: now >> 1 };
+        if (mode === "off") state.nextBreakAt = null;
+        const rows = xpmRows(drawFront(state, now));
+        assert.equal(rows.some((row) => row.slice(16, 18) !== ".."), false, mode + " " + move.id + " at " + now);
+      }
+    }
+  }
 });

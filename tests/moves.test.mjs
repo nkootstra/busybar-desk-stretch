@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { backElements, canvasPaletteIsValid, drawFront } from "../src/art.js";
 import { createCanvas } from "../src/canvas.js";
-import { drawEyeBreak, frameForMove, paletteContainsAll, poseAt } from "../src/figure.js";
+import { drawEyeBreak, eyeBreakKey, frameForMove, paletteContainsAll, poseAt, poseKey } from "../src/figure.js";
 import { MOVES, ROUTINES } from "../src/moves.js";
 
 test("all nine moves have a duration, instruction, and four or fewer keyframes", () => {
@@ -26,7 +26,7 @@ test("routines reference known moves and the default is a one-minute quick break
 
 test("every sampled animation frame stays within the 16px palette canvas", () => {
   for (const move of MOVES) {
-    for (let elapsed = 0; elapsed < 2000; elapsed += 125) {
+    for (let elapsed = 0; elapsed < 4000; elapsed += 125) {
       const cv = frameForMove(move, elapsed);
       assert.equal(cv.w, 16);
       assert.equal(cv.h, 16);
@@ -39,6 +39,19 @@ test("every sampled animation frame stays within the 16px palette canvas", () =>
         }
       }
     }
+  }
+});
+
+test("every keyframe shows at its own time", () => {
+  for (const move of MOVES) {
+    for (const frame of move.frames) assert.deepEqual(poseAt(move, frame.at * 2000), frame.joints, move.id + " at " + frame.at);
+  }
+});
+
+test("a move repeats once its last keyframe has returned to the first pose", () => {
+  for (const move of MOVES.filter((m) => m.frames.length)) {
+    const loop = Math.max(1, Math.ceil(move.frames.at(-1).at)) * 2000;
+    for (let t = 0; t < loop; t += 125) assert.deepEqual(poseAt(move, t + loop), poseAt(move, t), move.id + " at " + t);
   }
 });
 
@@ -85,6 +98,32 @@ test("the back display shows the complete instruction for every move within its 
     }, 0).map((element) => element.text);
     assert.ok(lines.every((line) => line.length <= 23 && /^[\x20-\x7e]*$/.test(line)), move.id);
     assert.ok(lines.join(" ").includes(move.instruction), move.id);
+  }
+});
+
+const backState = {
+  routineId: "quick", moveId: "neck", stepIndex: 0, totalSteps: 4,
+  stats: { breaks: 2, minutes: 3, streak: 4 }, workStart: "09:00",
+  nextBreakAt: 600000, nextBreakText: "10:00", nextSnoozeText: "09:40",
+};
+const backModes = ["idle", "outside", "snoozed", "nudge", "routine", "paused", "done"];
+
+test("every back screen sends all six lines so a shorter screen clears the previous one", () => {
+  for (const showStreak of [true, false]) {
+    for (const mode of backModes) {
+      const elements = backElements({ ...backState, mode, showStreak }, 0);
+      assert.deepEqual(elements.map((element) => element.id), ["back-0", "back-1", "back-2", "back-3", "back-4", "back-5"], mode);
+      assert.ok(elements.every((element) => /^[\x20-\x7e]+$/.test(element.text)), mode);
+    }
+  }
+});
+
+test("the streak line appears on the back display only while the streak is shown", () => {
+  for (const mode of ["idle", "outside", "snoozed", "done"]) {
+    const shown = backElements({ ...backState, mode }, 0).map((element) => element.text);
+    const hidden = backElements({ ...backState, mode, showStreak: false }, 0).map((element) => element.text);
+    assert.ok(shown.includes("Streak: 4 days"), mode);
+    assert.ok(!hidden.some((line) => line.startsWith("Streak")), mode);
   }
 });
 
@@ -163,4 +202,19 @@ test("the eye scene clips to canvases smaller than its window", () => {
   assert.equal(cv.px.length, 64);
   assert.ok(cv.px.includes("n"));
   assert.ok(paletteContainsAll(cv));
+});
+
+test("equal pose keys draw equal figures", () => {
+  const pixelsByKey = new Map();
+  for (const move of MOVES) {
+    for (const cheer of [false, true]) {
+      for (let elapsed = 0; elapsed <= 4000; elapsed += 25) {
+        const key = move.kind === "eyes" ? "eyes " + eyeBreakKey(elapsed) : poseKey(move, elapsed, cheer);
+        const pixels = frameForMove(move, elapsed, cheer).px.join("");
+        if (pixelsByKey.has(key)) assert.equal(pixelsByKey.get(key), pixels, move.id + " at " + elapsed + " key " + key);
+        else pixelsByKey.set(key, pixels);
+      }
+    }
+  }
+  assert.ok(pixelsByKey.size > 30);
 });

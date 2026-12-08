@@ -89,6 +89,11 @@
       "type": "boolean",
       "label": "Glow when a break is due",
       "default": true
+    },
+    "streak": {
+      "type": "boolean",
+      "label": "Show streak",
+      "default": true
     }
   }
 }
