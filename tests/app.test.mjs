@@ -231,3 +231,20 @@ test("a refused routine draw sends both front parts again", async () => {
   assert.ok(bar.sent.length > before);
   for (const id of ["fig", "info", "back-0"]) assert.ok(bar.sent[before].includes(id), id);
 });
+
+test("after another client clears the display, the next idle change sends the whole screen", async () => {
+  const bar = await launch(app);
+  bar.clearDisplay();
+  await bar.advance(60000);
+  assert.deepEqual(Object.keys(bar.frontParts).sort(), ["fig", "info"]);
+  assert.equal(bar.text("back-0"), "Quick routine");
+});
+
+test("the nudge glow sends the whole screen again", async () => {
+  const bar = await launch(app, { settings: { interval: "30" } });
+  await bar.advance(30 * 60000);
+  bar.clearDisplay();
+  await bar.advance(30000);
+  assert.deepEqual(Object.keys(bar.frontParts).sort(), ["fig", "info"]);
+  assert.equal(bar.text("back-0"), "A small reset");
+});

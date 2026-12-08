@@ -65,6 +65,8 @@ let shownFigureKey = "";
 let shownInfo = "";
 let shownBack = "";
 let shownBackInputs = "";
+let shownInfoBitmap = "";
+let shownBackElements = null;
 let unbind = null;
 let currentWorkStart = "09:00";
 
@@ -290,20 +292,23 @@ function backKey(elements) {
 
 function makeFrame(now) {
   const state = backState(now);
-  const elements = [];
+  let figureChanged = false;
+  let infoChanged = false;
+  let backChanged = false;
   const figureId = figureKey(state, now);
   if (figureId !== shownFigureKey) {
     shownFigureKey = figureId;
     const figure = drawFigurePart(state, now, figureId);
     if (figure !== shownFigure) {
       shownFigure = figure;
-      elements.push(bitmap("fig", figure, 0, 0, "front"));
+      figureChanged = true;
     }
   }
   const info = infoKey(state, now);
   if (info !== shownInfo) {
     shownInfo = info;
-    elements.push(bitmap("info", drawInfoPart(state, now), INFO_X, 0, "front"));
+    shownInfoBitmap = drawInfoPart(state, now);
+    infoChanged = true;
   }
   const inputs = backInputs(state);
   if (inputs !== shownBackInputs) {
@@ -312,7 +317,8 @@ function makeFrame(now) {
     const key = backKey(back);
     if (key !== shownBack) {
       shownBack = key;
-      for (const element of back) elements.push(element);
+      shownBackElements = back;
+      backChanged = true;
     }
   }
   let light = null;
@@ -323,9 +329,13 @@ function makeFrame(now) {
     light = "#FFC830FF";
     lastNudgeLightAt = now;
   }
-  if (light && elements.length === 0 && shownFigure) {
-    elements.push(bitmap("fig", shownFigure, 0, 0, "front"));
-  }
+  // Another client can draw over and clear these elements, so a quiet-screen change sends them all.
+  const quiet = mode !== "routine" && mode !== "nudge";
+  const whole = light !== null || (quiet && (figureChanged || infoChanged || backChanged));
+  const elements = [];
+  if (shownFigure && (figureChanged || whole)) elements.push(bitmap("fig", shownFigure, 0, 0, "front"));
+  if (shownInfoBitmap && (infoChanged || whole)) elements.push(bitmap("info", shownInfoBitmap, INFO_X, 0, "front"));
+  if (shownBackElements && (backChanged || whole)) for (const element of shownBackElements) elements.push(element);
   return { elements, light };
 }
 
