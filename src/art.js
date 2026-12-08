@@ -66,7 +66,7 @@ function infoItems(state, now) {
   }
   if (state.mode === "nudge") return [["t", 18, 1, "STRETCH?", "y"], ["t", 18, 9, "START: 1 MIN", INK]];
   if (state.mode === "snoozed") return [["t", 18, 1, "SNOOZED", DIM], ["t", 18, 9, "10 MIN", INK]];
-  if (state.mode === "outside") return [["t", 18, 1, "OFF HOURS", DIM], ["t", 18, 9, "SEE YOU " + state.workStart, INK]];
+  if (state.mode === "outside") return [["t", 18, 1, "OFF HOURS", DIM], ["t", 18, 9, (state.workStartDay ? state.workStartDay + " " : "SEE YOU ") + state.workStart, INK]];
   if (!state.nextBreakAt) return [["t", 18, 1, "BREAKS OFF", DIM], ["t", 18, 9, state.stats.breaks + " TODAY", INK]];
   const left = state.nextBreakAt - now;
   const label = left > state.interval * 60000
@@ -120,6 +120,11 @@ export function drawFront(state, now) {
   return toXpm(frontCanvas);
 }
 
+/** "MON" as "Mon " for the back display; "" stays "". */
+function backDay(day) {
+  return day ? day[0] + day.slice(1).toLowerCase() + " " : "";
+}
+
 /** Equal inputs mean that `backElements` gives the same lines. */
 export function backInputs(state) {
   const stats = state.stats;
@@ -127,6 +132,7 @@ export function backInputs(state) {
     state.mode, state.routineId, state.moveId, state.stepIndex, state.totalSteps,
     stats.breaks, stats.minutes, stats.streak, state.showStreak !== false,
     state.workStart, Boolean(state.nextBreakAt), state.nextBreakText, state.nextSnoozeText,
+    state.nextBreakDay, state.workStartDay, state.nextSnoozeDay,
   ]);
 }
 
@@ -154,12 +160,12 @@ export function backElements(state, now) {
     lines.push(...streak);
   } else if (state.mode === "outside") {
     lines.push("Outside work hours");
-    lines.push("See you at " + state.workStart);
+    lines.push("See you " + backDay(state.workStartDay) + "at " + state.workStart);
     lines.push(state.stats.breaks + " breaks today");
     lines.push(...streak);
   } else if (state.mode === "snoozed") {
     lines.push("Break reminder snoozed");
-    lines.push("Back at " + state.nextSnoozeText);
+    lines.push("Back " + backDay(state.nextSnoozeDay) + "at " + state.nextSnoozeText);
     lines.push(state.stats.breaks + " breaks today");
     lines.push(...streak);
   } else {
@@ -167,7 +173,7 @@ export function backElements(state, now) {
     lines.push(state.stats.breaks + " breaks today");
     lines.push(state.stats.minutes + " minutes moved");
     lines.push(...streak);
-    lines.push(state.nextBreakAt ? "Next: " + state.nextBreakText : "Reminders off");
+    lines.push(state.nextBreakAt ? "Next: " + backDay(state.nextBreakDay) + state.nextBreakText : "Reminders off");
     lines.push("Wheel: pick  Start: go");
   }
   const color = "#E0E0E0FF";

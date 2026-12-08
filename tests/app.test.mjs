@@ -361,13 +361,38 @@ test("the nudge glow sends the whole screen again", async () => {
 
 test("a reminder moved past the workday end shows its time, with the weekday when days away", async () => {
   const settings = { interval: "45", work_start: "09:00", work_end: "17:30", weekends: false };
-  for (const [date, label] of [["2026-12-03", "NEXT AT 09:00"], ["2026-12-04", "MON 09:00"]]) {
+  for (const [date, label, next] of [["2026-12-03", "NEXT AT 09:00", "Next: 09:00"], ["2026-12-04", "MON 09:00", "Next: Mon 09:00"]]) {
     const bar = await launch(app, { date, time: "17:00", settings });
     const expected = createCanvas(72, 16);
     text(expected, 18, 1, label, "w");
     for (let row = 1; row < 6; row++) {
       assert.equal(bar.front[row].slice(18), expected.px.slice(row * 72 + 18, row * 72 + 72).join(""), date + " row " + row);
     }
-    assert.equal(bar.text("back-4"), "Next: 09:00");
+    assert.equal(bar.text("back-4"), next);
   }
+});
+
+test("off hours name the weekday of a work start two or more days away", async () => {
+  const settings = { work_start: "09:00", work_end: "17:30", weekends: false };
+  for (const [date, label, line] of [["2026-12-04", "MON 09:00", "See you Mon at 09:00"], ["2026-12-06", "SEE YOU 09:00", "See you at 09:00"]]) {
+    const bar = await launch(app, { date, time: "18:00", settings });
+    const expected = createCanvas(72, 16);
+    text(expected, 18, 9, label, "w");
+    for (let row = 9; row < 14; row++) {
+      assert.equal(bar.front[row].slice(18), expected.px.slice(row * 72 + 18, row * 72 + 72).join(""), date + " row " + row);
+    }
+    assert.equal(bar.text("back-1"), line);
+  }
+});
+
+test("a snooze that rolls past the workday end names the weekday it ends on", async () => {
+  const bar = await launch(app, {
+    date: "2026-12-04",
+    time: "16:55",
+    settings: { interval: "30", work_start: "09:00", work_end: "17:30", weekends: false },
+  });
+  await bar.advance(30 * 60000);
+  assert.equal(bar.text("back-0"), "A small reset");
+  await bar.press("ok");
+  assert.equal(bar.text("back-1"), "Back Mon at 09:00");
 });

@@ -21,6 +21,10 @@ function baseState(mode) {
     nextBreakText: "09:10",
     nextSnoozeText: "09:20",
     showStreak: true,
+    nextBreakDay: "",
+    workStartDay: "MON",
+    nextSnoozeDay: "TUE",
+    interval: 60,
     now: 5000,
   };
 }
