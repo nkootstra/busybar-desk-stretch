@@ -91,6 +91,12 @@ export function poseAt(move, elapsed) {
   return result;
 }
 
+/** The joints of `move` at `elapsed`, and the cheer flag: equal keys draw the same figure. "" for a move without keyframes. */
+export function poseKey(move, elapsed, cheer = false) {
+  if (!fillPose(move, elapsed, POSE_BUFFER)) return "";
+  return POSE_BUFFER.join(",") + (cheer ? "c" : "");
+}
+
 function line(cv, x, y, endX, endY, color) {
   const dx = Math.abs(endX - x), sx = x < endX ? 1 : -1;
   const dy = -Math.abs(endY - y), sy = y < endY ? 1 : -1;
@@ -119,9 +125,18 @@ export function drawFigure(cv, move, elapsed = 0, cheer = false) {
   }
 }
 
+function birdX(elapsed) {
+  if (!Number.isFinite(elapsed) || elapsed < 0) elapsed = 0;
+  return 3 + Math.floor((elapsed / 250) % 8);
+}
+
+/** Equal for two times exactly when `drawEyeBreak` draws the same pixels for them. */
+export function eyeBreakKey(elapsed) {
+  return String(birdX(elapsed));
+}
+
 export function drawEyeBreak(cv, elapsed) {
   const bird = "w";
-  if (!Number.isFinite(elapsed) || elapsed < 0) elapsed = 0;
   const height = Math.min(16, cv.h);
   const width = Math.min(16, cv.w);
   for (let y = 0; y < height; y++) {
@@ -129,10 +144,10 @@ export function drawEyeBreak(cv, elapsed) {
     const destination = y * cv.w;
     for (let x = 0; x < width; x++) cv.px[destination + x] = source[x];
   }
-  const birdX = 3 + Math.floor((elapsed / 250) % 8);
-  set(cv, birdX, 5, bird);
-  set(cv, birdX + 1, 4, bird);
-  set(cv, birdX + 2, 5, bird);
+  const x = birdX(elapsed);
+  set(cv, x, 5, bird);
+  set(cv, x + 1, 4, bird);
+  set(cv, x + 2, 5, bird);
 }
 
 export function frameForMove(move, elapsed, isCheer = false) {
