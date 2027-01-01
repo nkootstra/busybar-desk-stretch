@@ -28,13 +28,6 @@ const statusSprites = {
   snoozed: textSprite("SNOOZED", DIM),
   snoozedDuration: textSprite("10 MIN", INK),
 };
-const maxCachedDoneCount = 99;
-const doneBreakSprites = Array.from({ length: maxCachedDoneCount + 1 }, (_, count) =>
-  textSprite("NICE! " + count + " TODAY", "G")
-);
-const doneStreakSprites = Array.from({ length: maxCachedDoneCount + 1 }, (_, count) =>
-  textSprite("STREAK " + count + "D", DIM)
-);
 const idleCountdownSprites = Object.create(null);
 for (const minutes of [30, 45, 60, 90]) {
   idleCountdownSprites[minutes] = textSprite("NEXT IN " + minutes + "M", INK);
@@ -63,12 +56,6 @@ const routineDotSprites = new Map([4, 9].map((total) => {
   return [total, patterns];
 }));
 
-function cachedDoneSprite(sprites, count) {
-  return Number.isInteger(count) && count >= 0 && count <= maxCachedDoneCount
-    ? sprites[count]
-    : null;
-}
-
 function dots(cv, x, y, count, total, activeColor = "G", gap = 7, radius = 2) {
   for (let i = 0; i < total; i++) disc(cv, x + i * gap, y, radius, i < count ? activeColor : "K");
 }
@@ -86,12 +73,8 @@ export function drawFront(state, now) {
   if (state.mode === "routine" || state.mode === "paused" || state.mode === "done") {
     figure(cv, state, now);
     if (state.mode === "done") {
-      const breaks = cachedDoneSprite(doneBreakSprites, state.stats.breaks);
-      const streak = cachedDoneSprite(doneStreakSprites, state.stats.streak);
-      if (breaks) sprite(cv, 18, 1, breaks);
-      else text(cv, 18, 1, "NICE! " + state.stats.breaks + " TODAY", "G");
-      if (streak) sprite(cv, 18, 9, streak);
-      else text(cv, 18, 9, "STREAK " + state.stats.streak + "D", DIM);
+      text(cv, 18, 1, "NICE! " + state.stats.breaks + " TODAY", "G");
+      text(cv, 18, 9, "STREAK " + state.stats.streak + "D", DIM);
     } else {
       const move = moveById(state.moveId);
       const labelColor = state.mode === "paused" ? "K" : INK;
