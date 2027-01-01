@@ -7,7 +7,7 @@ Press **Start** any time to try a routine immediately.
 ![Desk Stretch running on BUSY Bar Emulator](screenshots/desk-stretch-demo.gif)
 
 The app works offline. It reads the BUSY Bar's local clock and checks its local BUSY timer so a reminder can wait
-until a focus session ends. Break history is stored on the bar.
+until a focus session ends. Break history and the next reminder time are stored on the bar, so leaving the app does not restart the countdown.
 
 ## Controls
 
