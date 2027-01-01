@@ -26,7 +26,7 @@ test("routines reference known moves and the default is a one-minute quick break
 
 test("every sampled animation frame stays within the 16px palette canvas", () => {
   for (const move of MOVES) {
-    for (let elapsed = 0; elapsed < 2000; elapsed += 125) {
+    for (let elapsed = 0; elapsed < 4000; elapsed += 125) {
       const cv = frameForMove(move, elapsed);
       assert.equal(cv.w, 16);
       assert.equal(cv.h, 16);
@@ -39,6 +39,19 @@ test("every sampled animation frame stays within the 16px palette canvas", () =>
         }
       }
     }
+  }
+});
+
+test("every keyframe shows at its own time", () => {
+  for (const move of MOVES) {
+    for (const frame of move.frames) assert.deepEqual(poseAt(move, frame.at * 2000), frame.joints, move.id + " at " + frame.at);
+  }
+});
+
+test("a move repeats once its last keyframe has returned to the first pose", () => {
+  for (const move of MOVES.filter((m) => m.frames.length)) {
+    const loop = Math.max(1, Math.ceil(move.frames.at(-1).at)) * 2000;
+    for (let t = 0; t < loop; t += 125) assert.deepEqual(poseAt(move, t + loop), poseAt(move, t), move.id + " at " + t);
   }
 });
 
