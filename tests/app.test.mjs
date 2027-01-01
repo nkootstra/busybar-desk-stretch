@@ -111,6 +111,21 @@ test("a nudge glows again every thirty seconds without repeating its chime", asy
   assert.deepEqual(bar.errors, []);
 });
 
+test("the figure moves during the first minute of a nudge, then stands still while the glow goes on", async () => {
+  const bar = await launch(app, { settings: { interval: "30" } });
+  await bar.advance(30 * 60000);
+  assert.equal(bar.text("back-0"), "A small reset");
+  const first = bar.front.join("\n");
+  await bar.advance(500);
+  assert.notEqual(bar.front.join("\n"), first);
+  await bar.advance(60000);
+  const draws = bar.draws;
+  const glows = bar.lights.length;
+  await bar.advance(60000);
+  assert.equal(bar.lights.length, glows + 2);
+  assert.equal(bar.draws, draws + 2);
+});
+
 test("a paused BUSY timer does not block the reminder", async () => {
   const bar = await launch(app, {
     settings: { interval: "30" },

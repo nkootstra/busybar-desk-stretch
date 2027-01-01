@@ -23,6 +23,7 @@ const IDLE_REFRESH_MS = 60000;
 const BUSY_POLL_MS = 30000;
 const TIME_REFRESH_MS = 30 * 60000;
 const DONE_MS = 5000;
+const NUDGE_MOVE_MS = 60000;
 const STORE_KEY = "stats";
 const NUDGE_SOUND = "shared/sounds/calendar_event_starts.snd";
 const STEP_SOUND = "shared/sounds/volume_change.snd";
@@ -271,6 +272,7 @@ function backState(now) {
     stepIndex,
     totalSteps,
     stepStartedAt,
+    nudgeStartedAt: Math.max(nudgeStartedAt, now - NUDGE_MOVE_MS),
     pausedAt,
     stats,
     workStart: currentWorkStart,
