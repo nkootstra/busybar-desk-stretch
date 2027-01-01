@@ -47,6 +47,7 @@ export function xpmRows(data) {
  * @param {object} [options.settings] - values of the app's settings.
  * @param {object} [options.store] - what localStorage holds at launch.
  * @param {number} [options.drawStatus] - HTTP status the display answers with.
+ * @param {number} [options.drawMs] - how long the display takes to answer a draw.
  */
 export async function launch(code, options = {}) {
   const {
@@ -56,6 +57,7 @@ export async function launch(code, options = {}) {
     settings = {},
     store = {},
     drawStatus = 200,
+    drawMs = 0,
     busySnapshot = { snapshot: { type: "NOT_STARTED", is_paused: false } },
   } = options;
   let now = Date.parse(date + "T" + time + ":00Z") - offsetMin * 60000;
@@ -72,6 +74,8 @@ export async function launch(code, options = {}) {
     errors: [],
     /** How many draw requests reached the display. */
     draws: 0,
+    /** The bar's time at each draw request that reached the display. */
+    drawTimes: [],
     /** Writes to localStorage since launch. */
     writes: 0,
     store: { ...store },
@@ -152,12 +156,14 @@ export async function launch(code, options = {}) {
       const body = JSON.parse(init.body);
       if (!body.elements || body.elements.length === 0) return reply(400, null);
       bar.draws++;
+      bar.drawTimes.push(now);
       for (const el of body.elements) {
         if (el.display === "back") bar.back[el.id] = el;
         else if (el.id === "front") bar.front = xpmRows(el.data);
       }
       if (body.led_notification_color) bar.lights.push(body.led_notification_color);
-      return reply(200, null);
+      if (!drawMs) return reply(200, null);
+      return new Promise((answer) => timers.set(nextTimer++, { at: now + drawMs, run: () => answer(reply(200, null)) }));
     }
     return reply(404, null);
   };
