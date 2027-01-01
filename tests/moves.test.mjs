@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { backElements, canvasPaletteIsValid, drawFront } from "../src/art.js";
 import { createCanvas } from "../src/canvas.js";
-import { drawEyeBreak, frameForMove, paletteContainsAll, poseAt } from "../src/figure.js";
+import { drawEyeBreak, eyeBreakKey, frameForMove, paletteContainsAll, poseAt, poseKey } from "../src/figure.js";
 import { MOVES, ROUTINES } from "../src/moves.js";
 
 test("all nine moves have a duration, instruction, and four or fewer keyframes", () => {
@@ -176,4 +176,19 @@ test("the eye scene clips to canvases smaller than its window", () => {
   assert.equal(cv.px.length, 64);
   assert.ok(cv.px.includes("n"));
   assert.ok(paletteContainsAll(cv));
+});
+
+test("equal pose keys draw equal figures", () => {
+  const pixelsByKey = new Map();
+  for (const move of MOVES) {
+    for (const cheer of [false, true]) {
+      for (let elapsed = 0; elapsed <= 4000; elapsed += 25) {
+        const key = move.kind === "eyes" ? "eyes " + eyeBreakKey(elapsed) : poseKey(move, elapsed, cheer);
+        const pixels = frameForMove(move, elapsed, cheer).px.join("");
+        if (pixelsByKey.has(key)) assert.equal(pixelsByKey.get(key), pixels, move.id + " at " + elapsed + " key " + key);
+        else pixelsByKey.set(key, pixels);
+      }
+    }
+  }
+  assert.ok(pixelsByKey.size > 30);
 });
