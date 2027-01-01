@@ -6,6 +6,7 @@ const FRONT_W = 72;
 const FRONT_H = 16;
 const INK = "w";
 const DIM = "s";
+const BACK_LINES = 6;
 const frontCanvas = createCanvas(FRONT_W, FRONT_H);
 const moveLabelSprites = new Map(MOVES.map((move) => [
   move.label,
@@ -74,7 +75,7 @@ export function drawFront(state, now) {
     figure(cv, state, now);
     if (state.mode === "done") {
       text(cv, 18, 1, "NICE! " + state.stats.breaks + " TODAY", "G");
-      text(cv, 18, 9, "STREAK " + state.stats.streak + "D", DIM);
+      if (state.showStreak !== false) text(cv, 18, 9, "STREAK " + state.stats.streak + "D", DIM);
     } else {
       const move = moveById(state.moveId);
       const labelColor = state.mode === "paused" ? "K" : INK;
@@ -133,6 +134,7 @@ export function backElements(state, now) {
   const routineName = ROUTINES[state.routineId].name;
   const move = state.moveId ? moveById(state.moveId) : null;
   const lines = [];
+  const streak = state.showStreak === false ? [] : ["Streak: " + state.stats.streak + " days"];
   if (state.mode === "routine" || state.mode === "paused") {
     lines.push(routineName + " / " + (state.stepIndex + 1) + "/" + state.totalSteps);
     lines.push(move.name);
@@ -149,30 +151,30 @@ export function backElements(state, now) {
     lines.push("Nice work!");
     lines.push(state.stats.breaks + " breaks today");
     lines.push(state.stats.minutes + " minutes moved");
-    lines.push("Streak: " + state.stats.streak + " days");
+    lines.push(...streak);
   } else if (state.mode === "outside") {
     lines.push("Outside work hours");
     lines.push("See you at " + state.workStart);
     lines.push(state.stats.breaks + " breaks today");
-    lines.push("Streak: " + state.stats.streak + " days");
+    lines.push(...streak);
   } else if (state.mode === "snoozed") {
     lines.push("Break reminder snoozed");
     lines.push("Back at " + state.nextSnoozeText);
     lines.push(state.stats.breaks + " breaks today");
-    lines.push("Streak: " + state.stats.streak + " days");
+    lines.push(...streak);
   } else {
     lines.push(routineName + " routine");
     lines.push(state.stats.breaks + " breaks today");
     lines.push(state.stats.minutes + " minutes moved");
-    lines.push("Streak: " + state.stats.streak + " days");
+    lines.push(...streak);
     lines.push(state.nextBreakAt ? "Next: " + state.nextBreakText : "Reminders off");
     lines.push("Wheel: pick  Start: go");
   }
   const color = "#E0E0E0FF";
-  return lines.slice(0, 6).map((line, index) => ({
+  return Array.from({ length: BACK_LINES }, (_, index) => ({
     id: "back-" + index,
     type: "text",
-    text: line.slice(0, 23),
+    text: (lines[index] || " ").slice(0, 23),
     x: 4,
     y: 7 + index * 12,
     font: "small",
